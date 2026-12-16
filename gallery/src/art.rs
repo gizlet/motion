@@ -1,10 +1,11 @@
-//! Paint the paper and mountains once. Only the ink silhouette changes each frame.
-use crate::state::{Entry, Skin};
+//! Procedural brushwork and perspective projection for the motion gallery.
+use crate::carousel::Place;
+use crate::state::{Entry, Framing, Skin};
 use motion::{
     ffi::{self as rl, Color, Rectangle, Vector2 as V},
     Pose,
 };
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, TAU};
 pub const fn rgb(c: u32) -> Color {
     Color {
         r: (c >> 16) as u8,
@@ -13,7 +14,7 @@ pub const fn rgb(c: u32) -> Color {
         a: 255,
     }
 }
-fn faded(mut c: Color, a: u8) -> Color {
+pub fn faded(mut c: Color, a: u8) -> Color {
     c.a = a;
     c
 }
@@ -43,182 +44,13 @@ fn lerp(p: V, q: V, t: f32) -> V {
 fn shift(p: V, x: f32, y: f32) -> V {
     point(p.x + x, p.y + y)
 }
-fn blend(c: Color, b: Color, t: f32) -> Color {
+pub fn blend(c: Color, b: Color, t: f32) -> Color {
     let ch = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t) as u8;
     Color {
         r: ch(c.r, b.r),
         g: ch(c.g, b.g),
         b: ch(c.b, b.b),
         a: 255,
-    }
-}
-fn noise(seed: &mut u32) -> f32 {
-    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-    (*seed >> 8) as f32 / 16777216.
-}
-fn ridge(p: &mut [f32], a: f32, b: f32, amount: f32, seed: &mut u32) {
-    let n = p.len() - 1;
-    p[0] = a;
-    p[n] = b;
-    if n > 1 {
-        let mid = (a + b) * 0.5 + (noise(seed) - 0.5) * amount;
-        ridge(&mut p[..=n / 2], a, mid, amount * 0.56, seed);
-        ridge(&mut p[n / 2..], mid, b, amount * 0.56, seed);
-    }
-}
-pub struct Landscape(rl::Texture2D);
-impl Drop for Landscape {
-    fn drop(&mut self) {
-        unsafe { rl::UnloadTexture(self.0) }
-    }
-}
-impl Landscape {
-    pub fn new() -> Self {
-        const W: usize = 1536;
-        const H: usize = 640;
-        let mut seed = 43829;
-        let mut pixels = vec![PAPER; W * H];
-        for (i, color) in pixels.iter_mut().enumerate() {
-            let x = (i % W) as f32 / W as f32;
-            let y = (i / W) as f32 / H as f32;
-            *color = blend(rgb(0xeeeade), rgb(0xfffdf5), y);
-            let d = ((x - 0.636) * 2.4).powi(2) + (y - 0.451).powi(2);
-            if d < 0.296f32.powi(2) + 0.0009 * noise(&mut seed) {
-                *color = blend(
-                    rgb(0xc73724),
-                    rgb(0xf38458),
-                    ((y - 0.12) * 1.4).clamp(0., 1.),
-                )
-            }
-        }
-        for k in 0..5 {
-            let mut top = vec![0.; W];
-            let f = k as f32;
-            ridge(
-                &mut top,
-                0.42 + f * 0.072,
-                0.33 + f * 0.089,
-                0.21,
-                &mut seed,
-            );
-            for (x, y) in top.iter_mut().enumerate() {
-                let tx = x as f32 / W as f32;
-                *y += (tx * PI).sin() * (0.34 - f * 0.028);
-                let height = *y;
-                let stroke = (noise(&mut seed) - 0.5) * 0.054;
-                let ink = blend(rgb(0x718881), rgb(0x132f2e), f * 0.25);
-                let fog = 0.84 + f * 0.033;
-                for row in (height * H as f32) as usize..H {
-                    let y = row as f32 / H as f32;
-                    let depth = ((fog - y) / (fog - height).max(0.01)).clamp(0., 1.);
-                    let px = &mut pixels[row * W + x];
-                    *px = blend(*px, ink, (0.29 + 0.152 * f + stroke) * depth * depth);
-                }
-            }
-            if k < 2 {
-                continue;
-            }
-            // Pines fade into the mist below the ridge line.
-            for x in (5..W - 5).step_by(4) {
-                if noise(&mut seed) < 0.43 || top[x] > 0.824 + f * 0.022 {
-                    continue;
-                }
-                let floor = (top[x] * H as f32) as usize;
-                let h = (4. + (noise(&mut seed)).powi(3) * (9. + f * 12.)) as usize;
-                for dy in 0..h {
-                    let r = ((1. - dy as f32 / h as f32) * noise(&mut seed) * 5.) as usize;
-                    for u in x - r..=x + r {
-                        let px = &mut pixels[(floor - dy) * W + u];
-                        *px = blend(*px, rgb(0x1b3731), 0.11 * f);
-                    }
-                }
-            }
-        }
-        for c in &mut pixels {
-            let grit = ((noise(&mut seed) + noise(&mut seed) - 1.) * 10.) as i8;
-            c.r = c.r.saturating_add_signed(grit);
-            c.g = c.g.saturating_add_signed(grit);
-            c.b = c.b.saturating_add_signed(grit);
-        }
-        // The upload is synchronous. The Vec owns the backing pixels.
-        let image = rl::Image {
-            data: pixels.as_mut_ptr().cast(),
-            width: W as i32,
-            height: H as i32,
-            mipmaps: 1,
-            format: rl::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32,
-        };
-        unsafe {
-            let tex = rl::LoadTextureFromImage(image);
-            rl::SetTextureFilter(tex, rl::TextureFilter::TEXTURE_FILTER_BILINEAR as i32);
-            Self(tex)
-        }
-    }
-    pub fn paint(&self, w: f32, h: f32, skin: Skin) {
-        if skin != Skin::Ink {
-            unsafe {
-                rl::DrawRectangleGradientV(
-                    0,
-                    0,
-                    w as i32,
-                    h as i32,
-                    rgb(0x111a28),
-                    if skin == Skin::Neon {
-                        rgb(0x252453)
-                    } else {
-                        rgb(0x293f48)
-                    },
-                )
-            }
-            for i in -8..=8 {
-                let x = w * 0.55 + i as f32 * h * 0.17;
-                line(
-                    point(x, h * 0.76),
-                    point(x + (x - w * 0.55) * 0.8, h),
-                    1.,
-                    faded(PAPER, 22),
-                );
-            }
-            for y in [0.76, 0.80, 0.85, 0.914, 0.99] {
-                line(point(0., y * h), point(w, y * h), 1., faded(PAPER, 20))
-            }
-            return;
-        }
-        let ratio = w / h;
-        let width = (640. * ratio).min(1536.);
-        let height = width / ratio;
-        unsafe {
-            rl::DrawTexturePro(
-                self.0,
-                rect(
-                    (1536. - width) * 0.636,
-                    (640. - height) * 0.451,
-                    width,
-                    height,
-                ),
-                rect(0., 0., w, h),
-                point(0., 0.),
-                0.,
-                rgb(0xffffff),
-            )
-        }
-        for (x, y, l) in [
-            (0.76, 0.264, 0.023),
-            (0.798, 0.212, 0.018),
-            (0.837, 0.239, 0.013),
-            (0.858, 0.17, 0.009),
-        ] {
-            let p = point(x * w, y * h);
-            for sign in [-1., 1.] {
-                stroke(
-                    p,
-                    shift(p, h * l * sign, -h * l * 0.45),
-                    l * h * 0.2,
-                    0.3,
-                    rgb(0x354542),
-                )
-            }
-        }
     }
 }
 // Each taper is drawn as an anti-clockwise triangle strip.
@@ -256,40 +88,208 @@ fn ribbon(head: V, u: f32, sign: f32, t: f32) {
         }
     }
 }
-pub fn preview(item: &Entry, center: V, w: f32, h: f32, selected: bool) {
+// A prefiltered water ring replaces one rounded card per pose. The soft light,
+// two broken arcs and their reflections share a single small texture.
+pub struct Ripple(rl::Texture2D);
+impl Ripple {
+    pub fn new() -> Self {
+        let (w, h) = (384, 96);
+        let mut pixels = Vec::with_capacity(w * h);
+        for j in 0..h {
+            for i in 0..w {
+                let x = (2. * (i as f32 + 0.5) / w as f32) - 1.;
+                let y = (2. * (j as f32 + 0.5) / h as f32) - 1.;
+                let d = (x * x + (y * 1.4).powi(2)).sqrt();
+                let ring = |r: f32, s: f32| (1. - (d - r).abs() / s).max(0.);
+                let mut value = (1. - d).max(0.) * 0.29 + ring(0.68, 0.045) * 0.94;
+                if x.abs() < 0.65 || y.abs() < 0.14 {
+                    value += ring(0.843, 0.021) * 0.52
+                }
+                value += ring(0.68, 0.26) * 0.24;
+                if y > 0. {
+                    value += ring(0.53, 0.022) * 0.24
+                }
+                pixels.push(faded(rgb(0xffffff), (value.min(1.) * 255.) as u8));
+            }
+        }
+        let image = rl::Image {
+            data: pixels.as_mut_ptr().cast(),
+            width: w as i32,
+            height: h as i32,
+            mipmaps: 1,
+            format: rl::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32,
+        };
+        unsafe {
+            let t = rl::LoadTextureFromImage(image);
+            rl::SetTextureFilter(t, rl::TextureFilter::TEXTURE_FILTER_BILINEAR as i32);
+            Self(t)
+        }
+    }
+    pub fn draw(&self, p: &Place, skin: Skin) {
+        let emphasis = p.strength;
+        let glow = blend(rgb(0xb2d7ce), accent(skin), emphasis);
+        let color = faded(glow, ((74. + 181. * emphasis) * p.alpha) as u8);
+        let width = p.width * 1.16;
+        let h = (p.height * 0.30).min(width * 0.22);
+        unsafe {
+            rl::DrawTexturePro(
+                self.0,
+                rect(0., 0., 384., 96.),
+                rect(p.x - width / 2., p.floor - h / 2., width, h),
+                point(0., 0.),
+                0.,
+                color,
+            );
+        }
+    }
+}
+impl Drop for Ripple {
+    fn drop(&mut self) {
+        unsafe { rl::UnloadTexture(self.0) }
+    }
+}
+
+pub fn accent(skin: Skin) -> Color {
+    match skin {
+        Skin::Ink => rgb(0xff9d69),
+        Skin::Rig => rgb(0x69efd5),
+        Skin::Neon => rgb(0x7ef9ff),
+    }
+}
+
+// Pose vertices turn as the carousel rotates. Project each one using its
+// own depth; a foot on the near side is larger than a hand on the far side.
+pub fn miniature(item: &Entry, slot: &Place, skin: Skin) {
     let pose = item.clip.sample(item.clip.duration() * item.preview);
-    let (s, c) = item.yaw.to_radians().sin_cos();
-    let u = (h / item.height.max(1.2)).min(w / (2. * item.radius + 0.12));
+    let (s, c) = (item.yaw.to_radians() + slot.turn).sin_cos();
+    let mut minx = f32::MAX;
+    let mut maxx = f32::MIN;
+    let mut top = f32::MIN;
+    let mut bottom = f32::MAX;
     let p = pose.map(|[x, y, z]| {
-        shift(
-            center,
-            (x as f32 * c - z as f32 * s) * u,
-            (item.height * 0.5 - y as f32) * u,
+        let d = x as f32 * s + z as f32 * c;
+        let perspective = 5.5 / (5.5 - d);
+        let a = (x as f32 * c - z as f32 * s) * perspective;
+        let b = (y as f32 - 0.78 - 0.067 * d) * perspective;
+        minx = minx.min(a);
+        maxx = maxx.max(a);
+        top = top.max(b);
+        bottom = bottom.min(b);
+        (a, b, d)
+    });
+    let scale =
+        (slot.height / (top - bottom + 0.16).max(0.90)).min(slot.width / (maxx - minx + 0.25));
+    let pts = p.map(|(x, y, _)| {
+        point(
+            slot.x + (x - (minx + maxx) * 0.5) * scale,
+            slot.floor - (y - bottom + 0.025) * scale,
         )
     });
-    let color = if selected { RED } else { rgb(0x4c554e) };
-    for i in 1..21 {
-        line(
-            p[motion::PARENTS[i] as usize],
-            p[i],
-            (u * 0.066).max(1.6),
-            color,
+    let active = slot.strength;
+    let tint = |color: Color| faded(color, (slot.alpha * 255.) as u8);
+    let base = match skin {
+        Skin::Ink => rgb(0xfff9e9),
+        Skin::Rig => rgb(0xdfffea),
+        Skin::Neon => rgb(0xacf8ff),
+    };
+    let light = blend(
+        rgb(0x92b3b5),
+        base,
+        ((slot.scale - 0.55) * 1.42 + 0.21 + active * 0.2).min(1.),
+    );
+    let far = blend(light, rgb(0x273a3e), 0.30);
+    let near = if p[5].2 > p[9].2 { 5 } else { 9 };
+    let unit = scale.clamp(slot.height * 0.44, slot.height * 0.73);
+    let strand = |a: usize, b: usize, wa: f32, wb: f32, tone: Color| {
+        let q = pts[a];
+        let r = pts[b];
+        let width = wa * unit;
+        let end = wb * unit;
+        stroke(q, r, width, end, tint(tone));
+        if slot.alpha > 0.5 {
+            disk(q, width * 0.51, tint(tone));
+            if width > 3.6 {
+                let dx = width * 0.14;
+                stroke(
+                    shift(q, -dx, 0.),
+                    shift(r, -dx * 0.7, 0.),
+                    width * 0.35,
+                    end * 0.24,
+                    tint(blend(tone, PAPER, 0.52)),
+                );
+            }
+        }
+    };
+    for side in [14 - near, near] {
+        if side == near {
+            strand(0, 1, 0.152, 0.114, light);
+            strand(1, 2, 0.114, 0.143, light);
+            strand(2, 4, 0.118, 0.056, light);
+        }
+        let tone = if side == near { light } else { far };
+        let tone = match skin {
+            Skin::Ink => tone,
+            Skin::Neon => {
+                if side == near {
+                    tone
+                } else {
+                    blend(tone, rgb(0xca95ff), 0.84)
+                }
+            }
+            Skin::Rig => blend(
+                tone,
+                if side == 5 {
+                    rgb(0x41edd4)
+                } else {
+                    rgb(0xff8862)
+                },
+                0.86,
+            ),
+        };
+        strand(2, side, 0.079, 0.080, tone);
+        strand(side, side + 1, 0.09, 0.069, tone);
+        strand(side + 1, side + 2, 0.073, 0.05, tone);
+        strand(side + 2, side + 3, 0.06, 0.046, tone);
+        let leg = side + 8;
+        strand(0, leg, 0.115, 0.109, tone);
+        strand(leg, leg + 1, 0.121, 0.075, tone);
+        strand(leg + 1, leg + 2, 0.081, 0.051, tone);
+        strand(leg + 2, leg + 3, 0.078, 0.036, tone);
+    }
+    let head = pts[4];
+    let r = unit * 0.129;
+    disk(head, r, tint(far));
+    disk(shift(head, -r * 0.11, -r * 0.12), r * 0.88, tint(light));
+    if skin == Skin::Ink && active > 0.04 {
+        let vermilion = tint(blend(light, rgb(0xff6235), active));
+        let dir = if s > 0.16 { -1. } else { 1. };
+        let a = shift(head, -dir * r * 0.74, 0.);
+        let b = shift(head, -dir * r * 2.30, -r * 0.41);
+        let d = shift(head, -dir * r * 3.80, r * 0.05);
+        stroke(a, b, r * 0.34, r * 0.51, vermilion);
+        stroke(b, d, r * 0.52, r * 0.20, vermilion);
+        stroke(d, shift(d, -dir * r, -r * 0.29), r * 0.22, 0.1, vermilion);
+        stroke(
+            shift(head, -r, -r * 0.04),
+            shift(head, r, -r * 0.27),
+            r * 0.37,
+            r * 0.28,
+            vermilion,
         )
     }
-    disk(p[4], u * 0.125, color)
 }
-pub fn figure(pose: Pose, item: &Entry, time: f64, angle: f32, skin: Skin, w: f32, h: f32) {
-    let (s, c) = angle.to_radians().sin_cos();
-    let u = (h * 0.775 / item.height.max(1.27)).min(w * 0.348 / (item.radius + 0.05));
-    let baseline = (h * 0.895).min(h * 0.49 + u * item.height * 0.53);
-    let x0 = w * 0.57;
+pub fn figure(pose: Pose, item: Framing, skin: Skin, w: f32, h: f32) {
+    let (s, c) = item.angle.to_radians().sin_cos();
+    let u = (h * 0.706 / item.height.max(1.19)).min(w * 0.339 / (item.radius + 0.05));
+    let baseline = (h * 0.906).min(h * 0.538 + u * item.height * 0.53);
+    let x0 = w * (0.555 + 0.03 * ((1.4 - item.height) / 0.4).clamp(0., 1.));
     let p = pose.map(|[x, y, z]| {
         point(
             x0 + (x as f32 * c - z as f32 * s) * u,
             baseline - y as f32 * u,
         )
     });
-    let phase = (time / item.clip.duration()) as f32;
+    let phase = item.phase;
     for i in 0..3 {
         let x = u * (0.71 - i as f32 * 0.16);
         stroke(
@@ -303,7 +303,18 @@ pub fn figure(pose: Pose, item: &Entry, time: f64, angle: f32, skin: Skin, w: f3
     let head = p[4];
     let sign = if s > 0.2 { -1. } else { 1. };
     if skin == Skin::Ink {
-        ribbon(head, u, sign, phase)
+        let reach = if sign > 0. {
+            head.x - 3.
+        } else {
+            w - head.x - 3.
+        };
+        // Reserve the title column when the head dips into its line in a low pose.
+        let safe = if sign > 0. && head.y > 0.25 * h && head.y < 0.73 * h {
+            reach - w * 0.305
+        } else {
+            reach
+        };
+        ribbon(head, u.min(safe.max(0.) / 1.08), sign, phase)
     }
     let front = (pose[5][0] - pose[9][0]) as f32 * s + (pose[5][2] - pose[9][2]) as f32 * c > 0.;
     let (near, far) = if front { (5, 9) } else { (9, 5) };

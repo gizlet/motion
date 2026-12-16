@@ -3,6 +3,7 @@ import {sample,clamp} from '../motion.js'
 import {poseRig} from '../proportions.js'
 import {skins} from '../skins.js'
 import {defaultFinish} from '../avatar.js'
+import {cameraLift,createReel,scenery} from './reel.js'
 import {paper} from './landscape.js'
 import {drawInkPose,drawSquare} from './illustration.js'
 import {icon} from './icons.js'
@@ -24,6 +25,8 @@ let clip=pack.clips.find(c=>[c.id,key(c)].includes(params.get('pose')))??pack.cl
 let group=category(clip),list=[],skin='ink',playing=false,repeat=true,speed=1,ghost=false,t=0,zoom=1,yaw=-67,tilt=0
 let last=0,drag,dirty=true,paperSize='',timer
 const stage=new Stage($('world'))
+const reel=packaged?createReel($('frames'),move):null
+if(reel)stage.grid.visible=false
 
 const isStill=()=>clip.frames.length===1
 const clipPose=(at=t)=>sample(clip,at,poseRig(pack.rig,skin),true,false)
@@ -50,18 +53,35 @@ function render(){
  if(!w||!h)return
  stage.axis=yaw;stage.tilt=tilt
  const trails=ghost&&!isStill()?[.075,.15].map(dt=>[clipPose(Math.max(0,t-dt)),0]):[]
+ if(reel){
+   const height=$('screen').clientHeight
+   const size=w+'-'+height+'-'+skin
+   if(paperSize!==size){
+     scenery($('land'),w,height,stage.ratio,skin)
+     reel.resize(skin,w/height);paperSize=size
+   }
+ }
  if(skin==='ink'){
    stage.resize(p)
    const c=stage.ctx,d=stage.ratio
-   if(paperSize!==w+'-'+h){paper($('land'),w,h,d);paperSize=w+'-'+h}
+   if(!reel&&paperSize!==w+'-'+h){paper($('land'),w,h,d);paperSize=w+'-'+h}
    c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h)
    const narrow=w<h*1.15
    const opts={width:w,height:h,yaw,tilt,zoom:zoom*(narrow?.81:1),time:t,phase,still:isStill(),jump:clip.id==='jump'}
-   if(narrow)c.translate(0,h*.052)
+   if(reel&&isStill()){
+     // Reframe sprawling floor poses to keep the scarf clear of the title.
+     opts.width=w*.72;c.translate(w*.244,0)
+   }else if(reel){
+     // Match the ink renderer's default camera (0.39 h per metre,
+     // looking at 0.81 m) to the same framing as the other two skins.
+     opts.jump=false
+     opts.zoom=zoom*.73/(.78*stage.lift)
+     c.translate(0,h*((stage.lift-.81)*.39*opts.zoom-.04))
+   }else if(narrow)c.translate(0,h*.052)
    for(const [i,[q]] of trails.entries()){c.globalAlpha=.17-i*.08;drawInkPose(c,q,opts)}
    c.globalAlpha=1;drawInkPose(c,p,opts)
  }else{
-   stage.zoom=zoom*(w<h*1.1?1.34:1.08)*(clip.id==='P072'?1.27:1)
+   stage.zoom=reel?zoom*.73*1.22/stage.lift:zoom*(w<h*1.1?1.34:1.08)*(clip.id==='P072'?1.27:1)
    stage.draw(p,trails,-1,(clip.speed||0)*t,phase*2*Math.PI,Math.abs(clip.speed||0))
  }
  $('now').textContent=isStill()?'定姿':t.toFixed(2)
@@ -76,15 +96,14 @@ function mark(){
  for(const b of strip.children){
    const active=b.dataset.id===clip.id
    set(b,active)
-   if(active&&packaged){
-     const r=b.getBoundingClientRect(),box=strip.getBoundingClientRect()
-     if(r.left<box.left||r.right>box.right)strip.scrollLeft+=r.left-box.left+(r.width-box.width)/2
-   }
+   if(active)reel?.center(list.indexOf(clip))
  }
 }
 function select(c,autoplay=false){
  clip=c;t=autoplay?0:c.duration*startPhase(c)
- stage.fit(c);reset();pause(autoplay)
+ if(reel)stage.lift=cameraLift(c)
+ else stage.fit(c)
+ reset();pause(autoplay)
  $('clip').textContent=c.name;$('clip').classList.toggle('long',c.name.length>3)
  $('family').textContent=labels[category(c)]
  $('key').textContent=key(c)
@@ -97,12 +116,13 @@ function thumbnail(c){
  const b=document.createElement('button'),canvas=document.createElement('canvas'),label=document.createElement('span')
  b.dataset.id=c.id;b.className='motion';b.title=key(c)
  canvas.width=280;canvas.height=162;label.textContent=c.name
- const time=startPhase(c)*c.duration
- drawInkPose(canvas.getContext('2d'),sample(c,time,pack.rig),{small:true,yaw:defaultYaw(c),time,phase:startPhase(c),still:true})
+ const time=reel&&c.id==='walk'?0:startPhase(c)*c.duration
+ const pose=sample(c,time,pack.rig),yaw=reel&&c.id==='squat'?-48:defaultYaw(c)
+ if(!reel)drawInkPose(canvas.getContext('2d'),pose,{small:true,yaw,time,phase:startPhase(c),still:true})
  b.append(canvas,label)
  if(saved.has(c.id)){const pin=document.createElement('span');pin.className='pin';pin.textContent='★';b.append(pin)}
  b.onclick=()=>select(c,playing)
- return b
+ return reel?{button:b,canvas,label,pose,yaw}:b
 }
 function scrollState(){
  const f=$('frames');$('backward').disabled=f.scrollLeft<2
@@ -113,7 +133,8 @@ function populate(){
  list=pack.clips.filter(c=>q?(c.name+' '+key(c)).toLowerCase().includes(q):group==='saved'?saved.has(c.id):category(c)===group)
  for(const b of $('groups').children)set(b,!q&&b.dataset.tab===group)
  $('count').textContent=list.length+' 个动作'
- $('frames').replaceChildren(...list.map(thumbnail));$('frames').scrollLeft=0
+ if(reel)reel.populate(list.map(thumbnail),list.indexOf(clip))
+ else{$('frames').replaceChildren(...list.map(thumbnail));$('frames').scrollLeft=0}
  $('empty').hidden=!!list.length
  $('empty').firstElementChild.textContent=q?'没有匹配的动作':'点动作名旁的星标加入收藏'
  mark();scrollState()
@@ -125,8 +146,9 @@ function showGroup(next){
 function move(dir){
  if(!list.length)return
  const position=list.indexOf(clip)
- const i=position<0?0:(position+dir+list.length)%list.length
+ const i=position<0?0:(position+dir%list.length+list.length)%list.length
  select(list[i],playing)
+ if(reel)return
  const f=$('frames'),b=f.children[i]
  f.scrollLeft+=b.getBoundingClientRect().left-f.getBoundingClientRect().left-f.clientWidth/2+b.clientWidth/2
 }
@@ -285,6 +307,7 @@ function animate(now){
    render()
    if(!pointers.size)saveView()
  }
+ if(active)reel?.update(Math.max(0,now-last)/1000)
  last=now;requestAnimationFrame(animate)
 }
 const prefsKey='motion.viewer.v1'

@@ -65,7 +65,32 @@ try{
      await p.locator('[data-action=right]').click({delay:80})
      await expect('#clip','移步')
    }
+   // A clip changes as it reaches the center, before the spring settles.
+   const centered=()=>f.locator('#frames [aria-pressed=true]').evaluate(async button=>{
+     const mid=el=>{const box=el.getBoundingClientRect();return box.x+box.width/2}
+     const limit=performance.now()+3000
+     while(Math.abs(mid(button)-mid(button.parentNode))>.5){
+       if(performance.now()>limit)throw Error('Carousel did not settle on '+button.dataset.id)
+       await new Promise(requestAnimationFrame)
+     }
+   })
+   await centered()
    if(process.env.MOTION_WEB_SHOTS)await p.screenshot({path:join(process.env.MOTION_WEB_SHOTS,hosted?'hosted.png':'standalone.png')})
+   const strip=await f.locator('#frames').boundingBox()
+   const x=strip.x+strip.width*.74,y=strip.y+strip.height*.5
+   // Cross the seam in both directions, then drag two slots and tap.
+   await p.mouse.move(x,y)
+   await p.mouse.wheel(-100,0);await expect('#clip','格斗待机')
+   await p.mouse.wheel(-100,0);await expect('#clip','胜利')
+   await p.mouse.wheel(0,100);await expect('#clip','格斗待机')
+   await p.mouse.wheel(0,100);await expect('#clip','移步')
+   await centered()
+   await p.mouse.move(x,y);await p.mouse.down()
+   await p.mouse.move(x-strip.width*.48,y,{steps:12})
+   await expect('#clip','直拳')
+   await p.mouse.up()
+   await centered()
+   await expect('#clip','直拳')
    await f.locator('#frames [data-id="fight/kick"]').click()
    await expect('#clip','侧踢')
    await f.locator('#star').click()

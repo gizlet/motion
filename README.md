@@ -25,7 +25,9 @@ The public web app works without a WebAssembly runtime.
 
 The [Gizlet gallery](GIZLET.md) targets Gizlet OS, Windows x64, macOS on Apple
 silicon and Intel, and the gizlet.io player. These packages focus on 31 motions,
-with ink, rig and neon views. The D-pad changes clips and groups, A toggles
+with ink, rig and neon views. Turn the 3D pose carousel by swiping across the
+miniatures, scrolling the wheel or clicking a figure. Drag on the main scene
+to orbit the camera. The D-pad changes clips and groups, A toggles
 playback or advances a still, X switches skins, Y changes speed, L1/R1 orbit,
 and L2/R2 step through frames. B exits the native app or resets the web view.
 Default desktop mappings include arrows, Space (A), Backspace (B), I (X), U (Y),

@@ -1,6 +1,10 @@
 # Motion gallery
 
-Motion is a foreground Gizlet app for studying movement on a 21-joint rig. The native viewer in `gallery/` and the browser package use the same seven basic clips, fourteen combat clips and ten held poses. A first launch opens `base/run`. The native viewer works offline after installation and restores the last clip, skin, view angle and speed from `GIZLET_SAVE_DIR/gallery.json` when launched with a profile. Set `GIZLET_LANG=en` for English or `GIZLET_LANG=zh-CN` for Simplified Chinese in the native viewer.
+Motion is a foreground Gizlet app for studying movement on a 21-joint rig. The native viewer in `gallery/` and the browser package use the same seven basic clips, fourteen combat clips and ten held poses. Both are view-only. Use the separate [web editor](https://gizlet.github.io/motion/) to adjust joints and record keyframes.
+
+On first launch, the gallery opens `base/run` against a full-screen ink landscape of mountains and a lake. A 3D carousel of miniature poses runs along the bottom of the scene.
+
+The native viewer works offline after installation and restores the last clip, skin, view angle and speed from `GIZLET_SAVE_DIR/gallery.json` when launched with a profile. Set `GIZLET_LANG=en` for English or `GIZLET_LANG=zh-CN` for Simplified Chinese in the native viewer.
 
 ## Controls
 
@@ -8,14 +12,16 @@ The app uses [gizlet/device-input](https://github.com/gizlet/device-input) in th
 
 | Input | Action |
 | --- | --- |
-| Left / right | Previous / next motion |
-| Up / down | Select a group |
+| D-pad left / right | Select the previous or next motion in the carousel |
+| D-pad up / down | Select a group |
 | A | Pause, resume, replay or advance a held pose |
 | B | Exit the native viewer or return to the default web view |
 | X | Cycle ink, rig and neon |
 | Y | Cycle playback speed between 1×, 0.5×, 0.25× and 2× |
 | L1 / R1 | Orbit left / right |
-| L2 / R2 | Step through the animation in 1/60 s increments |
+| L2 / R2 | Pause and step through the animation in 1/60 s increments |
+
+Swipe across the carousel, scroll the wheel over it or click a miniature to choose a motion. Drag on the stage to orbit the figure. To inspect a pose mid-motion, pause with A and drag the timeline to scrub.
 
 ## Native development
 
@@ -44,9 +50,9 @@ export GIZLET_INPUT_WEB=/path/to/device-input/web/src
 ./scripts/dev.sh test-web
 ```
 
-The browser player shows a horizontal strip of poses, keeps favorites and remembers the last clip, skin, camera and speed through the host storage API.
+The browser player saves favorites and remembers the last clip, skin, camera and speed through the host storage API.
 
-The browser test serves `dist/web/` with the real input bridge at `/sdk/input/1.js`. It exercises both a standalone page and a sandboxed host under a prefixed path. To open the full gallery without a host, use `docs/index.html`. The browser package and the full gallery have separate entry points.
+The browser test serves `dist/web/` with the real input bridge at `/sdk/input/1.js`. It exercises both a standalone page and a sandboxed host under a prefixed path. The separate web editor opens from `docs/index.html`.
 
 ## Build local cartridges
 
