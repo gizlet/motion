@@ -275,7 +275,9 @@ svg:not([stroke-width]){stroke-width:1.7}
 #skinToggle[aria-expanded=true]::after{transform:rotate(225deg);margin-top:-2px}
 #skinLabel{font:12px var(--mono);color:#abc0d0;padding-left:7px;border-left:1px solid #8693a667}
 #quickSkins{position:absolute;pointer-events:auto;bottom:calc(100% + 8px);left:0;width:min(302px,100%);padding:9px;background:#141923fa;border:1px solid #343b45;border-radius:11px;box-shadow:0 6px 32px #0205104a}
-.screen:not([data-skin="robot"],[data-skin="bones"]) .key{display:none}
+.screen:not([data-skin="bones"]) .key{display:none}
+.screen[data-skin="robot"]{background:radial-gradient(ellipse at 50% 88%,#1d42633b,transparent 34%),radial-gradient(ellipse at 46% 33%,#33486a 0,#1d2c49 36%,#0d1526 68%,#080f1b 95%)}
+#finishes button::before{background:linear-gradient(135deg,var(--paint) 59%,#151f2f 60% 72%,var(--energy) 73%)}
 .screen[data-skin="chalk"]{background:radial-gradient(ellipse at 50% 56%,#354052,#222b39 48%,#161b26 84%)}
 .screen[data-skin="neon"]{background:radial-gradient(ellipse at 46% 46%,#192548,#0f1430 54%,#080b1c 90%)}
 .screen[data-skin="ink"]{background:#f4f0e5;border-color:#d2ccbe;color:#231f19}

@@ -3,7 +3,7 @@ import {rig,legs,clamp,unit,mul,add,sub,reach,validate,mirror,poseAt,blend,sampl
 import {initAtlas} from './atlas.js'
 import {icons,icon} from './icons.js'
 import {encodeGlb} from './glb.js'
-import {finishes} from './avatar.js'
+import {finishes,defaultFinish} from './avatar.js'
 import {skins} from './skins.js'
 icons()
 
@@ -334,7 +334,7 @@ hit('save',()=>{
 })
 hit('mesh',()=>{
  if(edited)record()
- const face=styleKey==='robot'?finishIndex:styleKey==='bones'?3:styleKey
+ const face=styleKey==='robot'?(finishIndex===defaultFinish?'falcon':finishIndex):styleKey==='bones'?3:styleKey
  if(clips.reduce((n,c)=>n+c.duration*60+c.frames.length,0)>48000)return tip('动画时长过长，请先导出 JSON 并使用仓库中的 GLB 导出工具。')
  try{
   const bytes=encodeGlb({version:1,rig:rigData,clips},face)
@@ -380,10 +380,10 @@ const portraits={
  ink:'<path d="M34 50Q32 36 40 29" stroke="#17191c" stroke-width="7"/><circle cx="36" cy="20" r="13.5" fill="#17191c"/><path d="M49 16Q33 20 23 18L9 12 1 16Q6 10 11 10L24 15 48 13Z" fill="#d83722"/><path d="M25 17Q13 24 2 19Q12 26 26 20Z" fill="#ba2d22"/><path d="M39 22l8-3-2 3Z" fill="white"/>',
  chalk:'<path d="M30 47V31" stroke="#fffefa" stroke-width="6"/><circle cx="30" cy="26" r="12" fill="#fffefa"/><path d="M31 24v3m6-3v3" stroke="#172238" stroke-width="2.8"/><path d="m20 14-5-7 6 1 1-6 5 5 4-5v9Z" fill="#ffcb54"/>',
  neon:'<g fill="none" stroke="#41ebff"><path d="M29 46l4-13" stroke-width="5"/><circle cx="34" cy="19" r="13" opacity=".3" stroke-width="7"/><circle cx="34" cy="19" r="13" stroke-width="2.6"/></g><path d="M35 18v4m7-4v4" stroke="#9efaff" stroke-width="2.4"/><path d="M5 30 22 24M11 34l15-7" stroke="#ab76ff" stroke-width="1.7"/>',
- robot:'<path d="M20 44V33h18v11" fill="#ff593d"/><circle cx="30" cy="21" r="15" fill="#f4f7ff"/><path d="M22 18 45 16Q49 28 37 34L24 30Z" fill="#152234"/><path d="M32 21v5m8-6v5" stroke="#62efd4" stroke-width="2.7"/><circle cx="20" cy="22" r="6" fill="#889aaa" stroke="#e9edf0" stroke-width="2"/><circle cx="20" cy="22" r="2.5" fill="#1e333f"/>',
+ robot:'<path d="M15 23 8 4 23 16 30 9 37 16 52 4 45 23 43 33 30 42 17 33Z" fill="#849bc8"/><path d="M30 10 43 16 37 31 30 39 17 23Z" fill="#475d82"/><path d="m12 13 12 6 6 5 6-5 12-6-7 15-11 4-11-4Z" fill="#081423"/><path d="m16 20 14 5 14-5-4 5-10 4-10-4Z" fill="#37faff"/><path d="m25 31 5 2 5-2-5 8Z" fill="#c5d9eb"/><path d="M27 15h6l-3 6Z" fill="#ff9c40"/>',
  bones:'<g fill="none" stroke-width="3"><path d="M30 39V19" stroke="#ceebfa"/><path d="M30 23l13 6 10-9" stroke="#42edcb"/><path d="M30 23l-13-2-10 9" stroke="#ff8153"/></g><g fill="#ddf3ff"><circle cx="30" cy="11" r="7"/><circle cx="30" cy="23" r="3"/></g><circle cx="43" cy="29" r="3.6" fill="#42edcb"/><circle cx="17" cy="21" r="3.5" fill="#ff8153"/>'
 }
-let styleKey='ink',finishIndex=0
+let styleKey='ink',finishIndex=defaultFinish
 const prefKey='raymotion.appearance.v1'
 function chooseSkin(key,finish=finishIndex,remember=true){
  const info=skins.find(([k])=>k===key)
@@ -394,7 +394,7 @@ function chooseSkin(key,finish=finishIndex,remember=true){
  }
  styleKey=key;finishIndex=finish
  $('suitName').textContent=key==='robot'?finishes[finish].name:info[2]
- $('skinLabel').textContent=info[1]
+ $('skinLabel').textContent=key==='robot'?finishes[finish].name:info[1]
  for(const group of [$('skins'),$('quickSkins')]){
    for(const b of group.children)on(b,b.dataset.skin===key)
  }
@@ -405,6 +405,8 @@ function chooseSkin(key,finish=finishIndex,remember=true){
    const url=new URL(location.href)
    if(url.searchParams.has('skin')&&/^https?:$/.test(url.protocol)){
      url.searchParams.set('skin',key)
+     if(key==='robot')url.searchParams.set('finish',finishes[finish].id)
+     else url.searchParams.delete('finish')
      window.history.replaceState(window.history.state,'',url)
    }
  }
@@ -431,14 +433,19 @@ for(const [i,[key,label,title]] of skins.entries()){
 for(const [i,finish] of finishes.entries()){
  const b=btn($('finishes'),'',()=>chooseSkin('robot',i))
  b.setAttribute('aria-label',finish.name);b.title=finish.name
+ b.style.setProperty('--energy','#'+finish.accent.toString(16).padStart(6,'0'))
  b.style.setProperty('--paint','#'+finish.shell.toString(16).padStart(6,'0'))
 }
 let preference
 try{preference=JSON.parse(localStorage.getItem(prefKey))}catch{}
-const queryStyle=new URLSearchParams(location.search).get('skin')
-chooseSkin('ink',0,false)
+const query=new URLSearchParams(location.search)
+const queryStyle=query.get('skin')
+const requestedFinish=finishes.findIndex(f=>f.id===query.get('finish'))
+chooseSkin('ink',defaultFinish,false)
 const preset=queryStyle||preference?.key
-if(preset)chooseSkin(preset,Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:0,false)
+const savedFinish=Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:defaultFinish
+const startFinish=queryStyle==='robot'?(requestedFinish<0?defaultFinish:requestedFinish):savedFinish
+if(preset)chooseSkin(preset,startFinish,false)
 const zoom=fn=>{if(stage){stage.zoom=clamp(fn(stage.zoom),.45,2.75);refresh()}}
 hit('zin',()=>zoom(x=>x*1.13));hit('zout',()=>zoom(x=>x/1.13));hit('zoom',()=>zoom(()=>1))
 function focusStage(){

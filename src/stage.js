@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {Runner,Skeleton} from './avatar.js'
+import {radiance} from './radiance.js'
 import {clamp} from './motion.js'
 import {drawFlat} from './skins.js'
 
@@ -37,10 +38,13 @@ function floor(group){
       new T.MeshBasicMaterial({color:col,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}))
     m.rotation.x=-Math.PI/2;m.position.y=.001;group.add(m)
   }
+  ring(.83,.004,0x729cc1,.36)
+  ring(.85,.017,0x487097,.18)
+  for(let i=0;i<12;i++)ring(.865,.005,0x59cbff,.56,.15,i*Math.PI/6)
   ring(1.29,.005,0x88afca,.34)
   ring(1.22,.003,0x72959e,.4)
-  ring(1.228,.014,0x72ffdc,.62,.55,2.14)
-  ring(1.228,.014,0x72ffdc,.62,.55,5.28)
+  ring(1.228,.014,0x60dafa,.72,.55,2.14)
+  ring(1.228,.014,0x60dafa,.72,.55,5.28)
   const places=[]
   for(let i=0;i<96;i++){
     const a=i*Math.PI/48,s=Math.sin(a),c=Math.cos(a)
@@ -73,18 +77,20 @@ export class Stage{
     const pmrem=new T.PMREMGenerator(this.renderer)
     const env=new RoomEnvironment()
     this.scene.environment=pmrem.fromScene(env,.04).texture
-    this.scene.environmentIntensity=.38
+    this.scene.environmentIntensity=.60
     env.dispose();pmrem.dispose()
     const light=(p,c,i)=>{const l=new T.DirectionalLight(c,i);l.position.set(...p);this.scene.add(l)}
-    light([3,5,5],0xfff3de,1.65)
-    light([-.6,4,-5],0x9cbaff,2.3)
-    light([-4,.6,.8],0x9feeff,.47)
+    light([3,5,5],0xfff1dc,2.12)
+    light([-3,3,-5],0x7fcaff,3.65)
+    light([4,1,-3],0xff9e78,1.84)
+    light([-4,.6,.8],0x91daff,.64)
     this.scene.add(new T.HemisphereLight(0xf1f9ff,0x738bba,.51))
     this.scene.add(this.grid)
     this.plane=new T.Mesh(new T.PlaneGeometry(40,40),gridMaterial())
     this.plane.rotation.x=-Math.PI/2;this.grid.add(this.plane)
     floor(this.grid)
     this.primary=new Runner(this.scene)
+    this.lightRig=radiance(this.primary)
     this.ghosts=[.26,.105].map(a=>new Skeleton(this.scene,a))
     this.cursor=new T.Mesh(new T.TorusGeometry(.084,.004,8,56),new T.MeshBasicMaterial({color:0xf0ff88,depthTest:false,transparent:true}))
     this.cursor.renderOrder=10;this.scene.add(this.cursor)
@@ -136,7 +142,8 @@ export class Stage{
       return
     }
     this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
-    this.primary.update(p,phase,pace)
+    this.primary.update(p)
+    this.lightRig(p,phase,pace)
     this.plane.material.uniforms.offset.value=moved%.5
     this.ghosts.forEach((body,i)=>{
       body.root.visible=!!ghosts[i]

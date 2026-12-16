@@ -13,10 +13,10 @@ Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the vie
 | 1 | [水墨 · Ink](https://gizlet.github.io/raymotion/?skin=ink) | Dry brush strokes and a flowing red headband against a paper landscape |
 | 2 | [极简 · Chalk](https://gizlet.github.io/raymotion/?skin=chalk) | White lines, dot eyes and a small gold crown |
 | 3 | [霓虹 · Neon](https://gizlet.github.io/raymotion/?skin=neon) | A luminous ring and cyan-to-violet strokes |
-| 4 | [机甲 · Runner](https://gizlet.github.io/raymotion/?skin=robot) | A 3D runner with pearl, dark and orange finishes |
+| 4 | [夜隼 · Falcon](https://gizlet.github.io/raymotion/?skin=robot) | Articulated plates, a luminous visor and twin exhaust trails. Also available in [polar white](https://gizlet.github.io/raymotion/?skin=robot&finish=pearl), [onyx](https://gizlet.github.io/raymotion/?skin=robot&finish=onyx) and [orange](https://gizlet.github.io/raymotion/?skin=robot&finish=orange) |
 | 5 | [骨架 · Rig](https://gizlet.github.io/raymotion/?skin=bones) | Colour-coded joints for checking left and right |
 
-**GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the pearl runner. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出动作包** saves editable motion JSON independent of appearance.
+**GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the polar white mech. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出动作包** saves editable motion JSON independent of appearance.
 
 Select a motion on the left. Drag the background to orbit. Zoom with the wheel or use the camera presets to compare angles. Drag a joint to pose the character or adjust the X, Y and Z controls.
 
@@ -25,7 +25,7 @@ Select a motion on the left. Drag the background to orbit. Zoom with the wheel o
 - Use the pencil beside the motion name to assign a game-facing ID. Export the JSON before leaving the page. Loading a motion pack replaces the active clips.
 - The atlas offers five projections for each of the 31 included motions. It also accepts a local landmark JSON file or a previous self-contained atlas HTML. Match local PNG or WebP references by file name. Save corrected 2D landmarks separately. The browser processes inputs locally and does not send them to a server.
 
-All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. Only the runner requires WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
+All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. Only the mech requires WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
 
 ## Add RayMotion to a game
 
@@ -71,6 +71,6 @@ cargo run --locked --example controls -- --list
 
 Open `docs/index.html` directly in a browser. GitHub Pages serves the checked-in `docs` directory from main. Rebuild it after changes to the editor or its animation packs. The public build uses only `data/motions.json` and `data/fight.json`. It does not need any image files. Keep personal reference libraries outside this repository.
 
-Use `node tools/export-glb.js my-pack.json actor.glb` to export a motion pack with a skinned runner and baked animation. The browser version uses a more detailed model and a procedural scarf. Native and GLB renderers share the skeleton, with their own geometry budgets.
+Use `node tools/export-glb.js my-pack.json actor.glb` to export a motion pack with the polar white mech and baked animation. The Studio preview and GLB exporter use the same armour geometry and joint transforms. Select a finish in Studio to export a different colour scheme. The emission is stored in the model. The halo and moving exhaust are drawn in Studio.
 
 Three.js and raylib notices are in [notices](notices/).

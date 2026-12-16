@@ -13,15 +13,18 @@ Both commands write a self-contained glTF 2.0 file. Positional paths also work. 
 
 ## Choose a look
 
-The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The CLI uses the default pearl runner.
+The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The CLI uses the default polar white runner.
 
 | Finish | Geometry and materials |
 | --- | --- |
 | `'ink'` | Tapered black brush strokes, an oval head and a vermilion headband with two swept tails |
 | `'chalk'` | Rounded white strokes, two dot eyes and a tilted gold crown |
 | `'neon'` | Cyan-to-violet vertex colours, a midnight-blue core and an emissive cyan halo |
-| `0`, `1`, `2` | Pearl, dark or orange robot armour |
-| `3` | The skeleton preview exports the default pearl runner |
+| `0`, `1`, `2` | Polar white, obsidian or sunset orange armour |
+| `'falcon'` | Night Falcon armour with cyan light strips and orange trim |
+| `3` | The skeleton preview exports the default polar white runner |
+
+The four armour finishes use the same plate geometry, colours and material parameters as the Studio runner. Fingers and toes have their own skin weights. For the brightest accents the file uses `KHR_materials_emissive_strength`. Viewers that ignore this extension still show the base emissive colour.
 
 The headband tails and crown move with the head. The paper background, flutter, ink flecks and light trails stay in Studio. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
 

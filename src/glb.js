@@ -1,8 +1,9 @@
 import {
-  BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Quaternion, Shape,
+  BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Quaternion, Shape,
   SphereGeometry, TorusGeometry, Vector3
 } from 'three'
 import { sample, validate } from './motion.js'
+import { Runner } from './avatar.js'
 
 // The same binary layout is used by Studio and by the command-line exporter.
 export function encodeGlb(pack,finish=0) {
@@ -119,19 +120,6 @@ export function encodeGlb(pack,finish=0) {
   doc.skins = [{ name: 'Motion rig', skeleton: 0, joints: names.map((_, i) => i),
     inverseBindMatrices: accessor(inverses, 'MAT4') }]
 
-  // Sprint chassis. All parts live in bind space, grouped by material. Hard
-  // shells follow one bone. The flexible trunk uses two weights per ring.
-  const shell = 0, mint = 1, coral = 2, suit = 3, lens = 4, glow = 5, alloy = 6, trim = 7
-  const robotColors = [
-    ['Ceramic pearl', '#f0f4fc', .19, .26],
-    ['Lagoon L', '#23d8c0', .24, .31],
-    ['Coral R', '#ff6948', .19, .28],
-    ['Midnight weave', '#26334a', .13, .5],
-    ['Visor', '#0b1b31', .48, .2],
-    ['Eye lights', '#89fff2', .06, .23],
-    ['Titanium', '#889ab7', .58, .31],
-    ['Seals', '#141e32', .11, .55]
-  ]
   const stickColors = {
     ink: [
       ['Ink', '#171b1c', 0, .96], ['Vermilion silk', '#e73725', .04, .58]
@@ -147,23 +135,39 @@ export function encodeGlb(pack,finish=0) {
     ]
   }
   const isStick = Object.hasOwn(stickColors, finish)
-  const colors = isStick ? stickColors[finish] : robotColors
-  if (finish === 1 || finish === 2) {
-    colors[shell][1] = finish === 1 ? '#2b354b' : '#ff6637'
-    colors[glow][1] = finish === 1 ? '#e0ff5c' : '#fff2b2'
-    colors[suit][1] = '#101822'
+  const runner = isStick ? null : new Runner(new Group())
+  if (runner) {
+    // Numeric 3 remains the pearl fallback used by the bare skeleton.
+    const index = finish === 1 || finish === 2 ? finish : 0
+    runner.finish(finish === 'falcon' ? 3 : index)
   }
-  const batches = colors.map(([name, hex, metallicFactor, roughnessFactor, emissiveFactor], i) => {
-    doc.materials.push({
+  doc.materials = isStick ? stickColors[finish].map(([name, hex, metallicFactor, roughnessFactor, emissiveFactor]) => ({
+    name,
+    pbrMetallicRoughness: {
+      baseColorFactor: [...new Color(hex).toArray(), 1], metallicFactor, roughnessFactor
+    },
+    ...(emissiveFactor && { emissiveFactor })
+  })) : Object.entries(runner.mat).map(([name, mat]) => {
+    const material = {
       name,
       pbrMetallicRoughness: {
-        baseColorFactor: [...new Color(hex).toArray(), 1], metallicFactor, roughnessFactor
-      },
-      ...(emissiveFactor && { emissiveFactor }),
-      ...(i === glow && { emissiveFactor: finish===1 ? [.77,.94,.11] : finish===2 ? [.94,.89,.58] : [.12, .95, .83] })
-    })
-    return { position: [], normal: [], joints: [], weights: [], indices: [] }
+        baseColorFactor: [...mat.color.toArray(), 1],
+        metallicFactor: mat.metalness, roughnessFactor: mat.roughness
+      }
+    }
+    // Preserve the viewport intensity while keeping core glTF factors in [0, 1].
+    const emission = mat.emissive.toArray().map(c => c * mat.emissiveIntensity)
+    const strength = Math.max(1, ...emission)
+    if (emission.some(c => c > 0)) material.emissiveFactor = emission.map(c => c / strength)
+    if (strength > 1) {
+      doc.extensionsUsed = ['KHR_materials_emissive_strength']
+      material.extensions = { KHR_materials_emissive_strength: { emissiveStrength: strength } }
+    }
+    return material
   })
+  const batches = doc.materials.map(() => ({
+    position: [], normal: [], joints: [], weights: [], indices: []
+  }))
   function part(geo, material, bone, skin) {
     const batch = batches[material], start = batch.position.length / 3
     if (start + geo.attributes.position.count > 65535) throw new Error('GLB index range exceeded')
@@ -185,7 +189,6 @@ export function encodeGlb(pack,finish=0) {
     }
     geo.dispose()
   }
-  const at = (i, x, y, z) => rest[i].clone().add(new Vector3(x, y, z))
   function oval(i, mat, center, size, rotation = new Quaternion(), segments = 16) {
     const geo = new SphereGeometry(1, segments, Math.round(segments * .65))
     geo.scale(...size).applyQuaternion(rotation).translate(...center.toArray())
@@ -225,200 +228,19 @@ export function encodeGlb(pack,finish=0) {
     part(geo, mat, bone, skin && (i => skin(rows[Math.floor(i / n)][0])))
   }
 
-  // Rigid pieces are sculpted in millimetres around a joint in the T pose.
-  function shellAt(i, mat, rows, opts = {}) {
-    const { offset = [0, 0, 0], ...restOpts } = opts
-    loft(i, mat, at(i, ...offset.map(x => x / 1000)), rows, { size: .001, ...restOpts })
-  }
-  if (isStick) {
-    stickFigure({ finish, rest, parents, lengths, part, oval, loft, clips })
-  } else {
-    runner()
-  }
-
-  function runner() {
-    const fraction = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)))
-    const helmet = { n: 40, round: .86 }
-    shellAt(4, shell, [
-      [-103, 39, 44, 1], [-100, 60, 64], [-88, 78, 81],
-      [-66, 94, 95], [-41, 101, 104], [6, 105, 109], [44, 102, 105],
-      [69, 93, 96], [86, 79, 82], [99, 58, 63], [106, 36, 40], [109, 9, 10]
-    ], helmet)
-    shellAt(4, trim, [
-      [-52, 99, 102, 1, 2], [-49, 104, 108, 1, 1], [2, 109, 113],
-      [46, 104, 109], [51, 101, 104], [53, 94, 102]
-    ], helmet)
-    shellAt(4, lens, [
-      [-49, 99, 105, 1], [-45, 106, 111, 2], [-34, 109, 115, 2],
-      [5, 111, 118, 2], [37, 108, 114, 2], [46, 104, 109, 2], [49, 99, 105]
-    ], helmet)
-    // A matching bevel along the underside catches light in profile.
-    shellAt(4, alloy, [[-66, 92, 95], [-63, 97, 98], [-59, 97, 100], [-58, 94, 97]], helmet)
-    for (const sign of [-1, 1]) {
-      const color = sign > 0 ? mint : coral
-      const sideRot = rotate(Y, X.clone().multiplyScalar(sign))
-      const sideDisc = (mat, pos, radius, depth, joint, y = 0, z = 0) => {
-        const r = radius, d = depth
-        shellAt(joint, mat, [
-          [-d, .86 * r, .86 * r], [-.6 * d, r, r], [.6 * d, r, r], [d, .86 * r, .86 * r]
-        ], { rot: sideRot, offset: [pos * sign, y, z], n: 20 })
-      }
-      sideDisc(trim, 108, 44, 8, 4)
-      sideDisc(shell, 116, 36, 6, 4)
-      sideDisc(color, 122, 25, 3, 4)
-      sideDisc(trim, 125, 16, 2, 4)
-      sideDisc(glow, 127, 8, 1.6, 4)
-      const tilt = new Quaternion().setFromAxisAngle(Y, sign * .22)
-      shellAt(4, glow, [
-        [-20, 3, 2], [-17, 8, 4], [-12, 9, 5], [11, 9, 5], [17, 8, 4], [20, 3, 2]
-      ], { n: 14, offset: [sign * 37, 0, 117.2], rot: tilt })
-      for (let j = 0; j < 3; j++) {
-        oval(4, suit, at(4, sign * (.038 + j * .009), -.076, .087 - j * .00395),
-          [.0025, .0075, .004], new Quaternion().setFromAxisAngle(Z, sign * -.28), 10)
-      }
-    }
-
-    // Neck, collar and floating abdominal plates follow the spine as it flexes.
-    const spine = lengths[1] * 1000, back = lengths[2] * 1000
-    const shoulder = lengths[5] * 1000
-    const neck = lengths[3] * 1000
-    shellAt(2, trim, [
-      [-22, 44, 44], [16, 45, 43], [40, 34, 34], [neck, 32, 33], [neck + 36, 35, 36]
-    ], { skin: y => [3, fraction(0, neck, y)] })
-    shellAt(3, alloy, [[-14, 35, 35], [-11, 38, 38], [-3, 38, 38], [0, 35, 35]])
-    shellAt(3, suit, [[0, 32, 32], [21, 34, 34], [38, 39, 39], [57, 39, 39]])
-    shellAt(2, alloy, [[-4, 73, 68], [21, 66, 62], [27, 55, 53]], { round: .84 })
-    shellAt(2, trim, [[19, 56, 55], [31, 54, 52], [35, 44, 44]])
-    shellAt(2, glow, [[29, 54, 52], [32, 54, 52]])
-    shellAt(0, suit, [
-      [-58, 68, 63], [-43, 102, 80], [-8, 123, 92], [39, 128, 89],
-      [63, 114, 79], [70, 91, 68]
-    ], { round: .71 })
-    shellAt(0, shell, [
-      [35, 125, 91, 0, -12], [40, 132, 95, 0, -12], [56, 131, 94, 0, -10],
-      [66, 124, 86, 0, -10], [68, 102, 80, 0, -10]
-    ], { round: .72 })
-    shellAt(0, trim, [
-      [40, 99, 75], [.44 * spine, 95, 70], [.72 * spine, 83, 66],
-      [spine, 91, 70], [spine + 57, 107, 80]
-    ], { round: .82, skin: y => [1, fraction(44, spine, y)] })
-    for (const [height, width] of [[.53, 95], [.72, 89], [.91, 92]]) {
-      const h = spine * height
-      shellAt(0, suit, [
-        [h - 17, width - 11, 62, 0, -6], [h - 12, width, 75, 0, -6],
-        [h + 10, width, 75, 0, -6], [h + 15, width - 10, 67, 0, -6]
-      ], { round: .76, skin: y => [1, fraction(45, spine, y)] })
-    }
-    const breast = { n: 28, round: .78, skin: y => [2, fraction(.28 * back, back, y)] }
-    shellAt(1, suit, [
-      [-14, 89, 64], [23, 105, 79], [.56 * back, 135, 90],
-      [.88 * back, 153, 87], [back, 142, 78]
-    ], breast)
-    shellAt(1, alloy, [
-      [16, 95, 76, 0, -9], [25, 110, 84, 0, -10],
-      [50, 115, 86, 0, -12], [64, 106, 75, 0, -10]
-    ], breast)
-    shellAt(1, shell, [
-      [32, 99, 77, 2, -16], [44, 115, 90, 2, -21],
-      [.56 * back, 149, 100, 6, -9], [.78 * back, 160, 103, 6, -5],
-      [.95 * back, 156, 95, 3], [back + 11, 135, 82], [back + 21, 77, 56]
-    ], breast)
-    for (const [mat, z, r, h] of [[trim, 104, 27, 6], [alloy, 110, 22, 3], [lens, 113, 19, 3], [glow, 116, 12, 3]]) {
-      shellAt(1, mat, [[-h, r, r], [h, r, r]], {
-        offset: [0, back * .72, z], rot: rotate(Y, Z), skin: () => [2, fraction(.28, 1, .72)]
-      })
-    }
-    for (const s of [1, -1]) {
-      const color = s > 0 ? mint : coral
-      const arm = s > 0 ? 5 : 9, leg = s > 0 ? 13 : 17
-      const limb = (i, mat, rows, round = .87) => {
-        const rot = rotate(Y, difference(rest[i + 1], rest[i]).normalize())
-        shellAt(i, mat, rows.map(([u, ...a]) => [u * lengths[i + 1] * 1000, ...a]), { rot, round, n: 16 })
-      }
-      const joint = (i, w) => oval(i, trim, rest[i], [w, w, w])
-      const cuff = (i, mat, start, end, r) => limb(i, mat, [
-        [start, r - 3, r - 3], [start + .009, r, r], [end - .009, r, r], [end, r - 3, r - 3]
-      ])
-      // Air intakes on the shell sit in front of the shoulder pivot.
-      for (let j = 0; j < 3; j++) {
-        const x = s * (90 + j * 9)
-        shellAt(2, j === 0 ? color : suit, [[-10, 2, 2], [-8, 3.2, 3.2], [8, 3.2, 3.2], [10, 2, 2]],
-          { offset: [x, -28, 92 - 4 * j], rot: new Quaternion().setFromAxisAngle(Z, -.38 * s), n: 10 })
-      }
-      // Connector spindle between the shoulder bar and shoulder bearing.
-      shellAt(2, suit, [
-        [shoulder - 80, 29, 36], [shoulder - 54, 35, 38], [shoulder - 28, 39, 40], [shoulder, 34, 35]
-      ], { rot: rotate(Y, X.clone().multiplyScalar(s)), skin: y => [arm, fraction(shoulder - 69, shoulder, y)] })
-      joint(arm, .044)
-      limb(arm, suit, [[0, 47, 47], [.18, 42, 44], [.57, 32, 34], [.94, 27, 27]])
-      limb(arm, shell, [
-        [-.17, 22, 22], [-.14, 38, 38], [-.08, 51, 53], [.02, 59, 60], [.13, 58, 58],
-        [.22, 53, 53], [.28, 45, 47, 0, -7], [.30, 38, 39, 0, -7]
-      ])
-      cuff(arm, color, .295, .351, 45)
-      limb(arm, shell, [[.387, 37, 39], [.44, 41, 42], [.60, 40, 40], [.77, 34, 35], [.79, 31, 31]])
-      cuff(arm, alloy, .767, .818, 34)
-      joint(arm + 1, .034)
-      const lower = arm + 1
-      limb(lower, suit, [[0, 27, 29], [.33, 33, 31], [.91, 25, 24], [1, 23, 24]])
-      limb(lower, color, [
-        [.1, 33, 34], [.14, 43, 45], [.27, 48, 48], [.53, 44, 43, 0, -10],
-        [.68, 37, 35, 0, -10], [.86, 31, 31]
-      ])
-      limb(lower, shell, [
-        [.51, 44, 43, 0, -14], [.56, 46, 45, 0, -14], [.78, 39, 38, 0, -9], [.85, 34, 35]
-      ])
-      cuff(lower, trim, .84, .93, 34)
-      cuff(lower, color, .91, .95, 32)
-      const hand = arm + 2
-      joint(hand, .026)
-      limb(hand, suit, [
-        [.02, 25, 23], [.21, 34, 28], [.48, 36, 31], [.78, 35, 30],
-        [.98, 29, 26], [1.08, 18, 19]
-      ], .69)
-      limb(hand, shell, [[.19, 33, 27], [.26, 37, 30], [.49, 38, 32], [.55, 36, 30]], .66)
-      oval(hand, trim, at(hand, .048 * s, 0, .029), [.029, .018, .018])
-      oval(hand + 1, trim, rest[hand + 1], [.015, .026, .024])
-
-      joint(leg, .059)
-      limb(leg, suit, [[0, 55, 57], [.16, 60, 62], [.58, 48, 49], [.97, 35, 36]])
-      limb(leg, shell, [
-        [.14, 59, 62, 0, 9], [.24, 64, 67, 0, 6], [.48, 60, 64],
-        [.74, 48, 54, 0, -9], [.81, 43, 47, 0, -10]
-      ])
-      cuff(leg, color, .785, .848, 46)
-      joint(leg + 1, .044)
-      const shin = leg + 1
-      limb(shin, suit, [[0, 38, 38], [.3, 39, 42], [.86, 29, 29], [1, 27, 27]])
-      limb(shin, color, [
-        [.088, 42, 46, 0, -8], [.135, 52, 56, 0, -10], [.29, 54, 60, -3],
-        [.52, 47, 51, 0, -14], [.65, 40, 42, 0, -16]
-      ])
-      limb(shin, shell, [
-        [.55, 46, 50, 0, -16], [.59, 46, 49, 0, -16],
-        [.81, 37, 39, 0, -4], [.86, 34, 36, 0, -2]
-      ])
-      cuff(shin, color, .86, .91, 36)
-      cuff(shin, trim, .91, .953, 35)
-      const foot = leg + 2
-      joint(foot, .035)
-      shellAt(foot, trim, [[5, 40, 41], [18, 41, 42], [30, 37, 38], [32, 33, 34]])
-      shellAt(foot, color, [[18, 42, 42], [25, 41, 41]])
-      shellAt(foot, shell, [
-        [-54, 49, 112, 58], [-42, 51, 115, 59], [-23, 50, 110, 58, -9],
-        [3, 44, 77, 30, -19], [22, 38, 45, 3], [24, 33, 40, 2]
-      ], { round: .69 })
-      shellAt(foot, trim, [
-        [-23, 44, 92, 48, -12], [-12, 44, 90, 48, -11], [9, 38, 77, 32, -18]
-      ], { round: .63 })
-      shellAt(foot, color, [[-57, 53, 117, 58], [-45, 52, 116, 58]], { round: .64 })
-      shellAt(foot + 1, trim, [
-        [-68, 47, 109, 58], [-65, 53, 118, 57], [-56, 53, 118, 57]
-      ], { offset: difference(rest[foot], rest[foot + 1]).multiplyScalar(1000).toArray(), round: .64 })
-    }
+  if (isStick) stickFigure({ finish, rest, parents, lengths, part, oval, loft, clips })
+  const armorPose = runner && bindRunner(runner, rest, bind, part)
+  // The rigid waist and chest have distinct axes. The helmet can also
+  // turn separately from the collar. All other tips inherit the parent.
+  const translate = new Set([0, 1, 3, ...branches])
+  const inherit = new Set(ends)
+  if (armorPose) {
+    translate.add(2)
+    inherit.delete(4)
   }
 
   for (const [material, b] of batches.entries()) {
+    if (!b.indices.length) continue
     doc.meshes[0].primitives.push({
       material,
       attributes: {
@@ -466,6 +288,10 @@ export function encodeGlb(pack,finish=0) {
     for (const t of coarse) append(t, at(t))
     const world = []
     for (const p of poses) {
+      if (armorPose) {
+        world.push(armorPose(p))
+        continue
+      }
       const rotations = orient(p, world.at(-1) ?? bind)
       // Orient the soles on the first frame even when a clip starts facing
       // backwards. Local X points towards -X in the ankle's bind frame.
@@ -481,7 +307,7 @@ export function encodeGlb(pack,finish=0) {
     }
     // Parallel transport around a closed path can accumulate twist. Distribute
     // that roll about local Y, preserving the direction of each outgoing link.
-    if (clip.loop) for (const i of links) {
+    if (!armorPose && clip.loop) for (const i of links) {
       const q = world.at(-1)[i].clone().invert().multiply(world[0][i])
       const angle = 2 * Math.atan2(q.y * (q.w < 0 ? -1 : 1), Math.abs(q.w))
       for (const [k, qs] of world.entries()) {
@@ -495,8 +321,8 @@ export function encodeGlb(pack,finish=0) {
     for (const i of names.keys()) for (const path of ['translation', 'rotation']) {
       // Keep identical channel sets across actions. Blender preserves the previous
       // value of a channel omitted by the next action, even if it ought to reset.
-      if (path === 'translation' && ![0, 1, 3, ...branches].includes(i)) continue
-      if (path === 'rotation' && ends.includes(i)) continue
+      if (path === 'translation' && !translate.has(i)) continue
+      if (path === 'rotation' && inherit.has(i)) continue
       const track = posesLocal.map(frame => frame[i][path])
       if (path === 'rotation') {
         let prev = new Quaternion().fromArray(bindLocals[i].rotation)
@@ -514,6 +340,7 @@ export function encodeGlb(pack,finish=0) {
     doc.animations.push(anim)
   }
   clips.forEach(bake)
+  if (runner) for (const mat of Object.values(runner.mat)) mat.dispose()
   doc.buffers = [{ byteLength: offset }]
   const json = new TextEncoder().encode(JSON.stringify(doc))
   const padded = Math.ceil(json.length / 4) * 4
@@ -534,6 +361,41 @@ export function encodeGlb(pack,finish=0) {
     cursor+=chunk.length
   }
   return result
+}
+
+// The preview's local plate axes differ from the skeleton's bind axes. Bake
+// those transforms into the vertices once, then animate each joint by the
+// change in the corresponding group rotation relative to the T pose.
+function bindRunner(runner, rest, bind, part) {
+  runner.update(rest.map(p => p.toArray()))
+  runner.root.updateMatrixWorld(true)
+  const groups = [runner.hip, runner.waist, runner.torso, runner.collar, runner.head]
+  for (const { top, lower, end, start } of runner.limbs) {
+    groups[start] = top
+    groups[start + 1] = lower
+    groups[start + 2] = groups[start + 3] = end
+  }
+  const materials = Object.values(runner.mat)
+  const offsets = groups.map((group, i) => group.quaternion.clone().invert().multiply(bind[i]))
+  for (const [i, group] of groups.entries()) {
+    // Finger and toe plates share the wrist or ankle group in Studio.
+    if (group === groups[i - 1]) continue
+    group.traverse(mesh => {
+      if (!mesh.isMesh) return
+      const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
+      const material = materials.indexOf(mesh.material)
+      if (material < 0) throw new Error('Unregistered Runner material')
+      // The waist rotates about p0 in Studio. Its Y axis points from p0
+      // to p1, so the spine's inverse bind offset reproduces that pivot
+      // exactly while allowing the waist to twist independently of the hip.
+      part(geo, material, mesh.userData.tip ? i + 1 : i)
+    })
+  }
+  runner.root.traverse(node => node.geometry?.dispose())
+  return points => {
+    runner.update(points.map(p => p.toArray()))
+    return groups.map((group, i) => group.quaternion.clone().multiply(offsets[i]).normalize())
+  }
 }
 
 // In bind space, the four limbs are connected curves with a rounded cap

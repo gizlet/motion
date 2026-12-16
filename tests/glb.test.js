@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { AnimationMixer, Group, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Runner } from '../src/avatar.js'
+import { sample } from '../src/motion.js'
 import { encodeGlb } from '../src/glb.js'
 
 const html = fs.readFileSync('docs/index.html', 'utf8')
@@ -25,7 +29,7 @@ function unpack(finish) {
   return { doc, values }
 }
 
-test('Studio keeps the three runner finishes and the skeleton fallback', () => {
+test('Studio keeps the numeric runner finishes and the skeleton fallback', () => {
   const pearl = encodeGlb(pack)
   assert.deepEqual(encodeGlb(pack, 0), pearl)
   assert.deepEqual(encodeGlb(pack, 3), pearl)
@@ -35,7 +39,7 @@ test('Studio keeps the three runner finishes and the skeleton fallback', () => {
   assert.equal(orange.baseColorFactor[0], 1)
 })
 
-for (const finish of [2, 'ink', 'chalk', 'neon']) {
+for (const finish of [2, 'falcon', 'ink', 'chalk', 'neon']) {
   test('GLB ' + finish + ' carries all clips and a weighted 21-joint rig', () => {
     const { doc, values } = unpack(finish)
     assert.equal(doc.skins.length, 1)
@@ -48,6 +52,16 @@ for (const finish of [2, 'ink', 'chalk', 'neon']) {
         assert(doc.skins[0].joints.includes(channel.target.node))
         const s = anim.samplers[channel.sampler]
         assert.equal(doc.accessors[s.input].count, doc.accessors[s.output].count)
+        if (finish === 'falcon' && channel.target.path === 'rotation') {
+          // The built-in sweep, burst and routine swing across the shoulder
+          // axis. A flipped elbow or wrist can move 100° in a single sample.
+          const q = values(s.output)
+          for (let i = 4; i < q.length; i += 4) {
+            let dot = 0
+            for (let k = 0; k < 4; k++) dot += q[i + k] * q[i + k - 4]
+            assert(dot > .95, anim.name + ' rotation jump on ' + doc.nodes[channel.target.node].name)
+          }
+        }
       }
     }
     const primitives = doc.meshes[0].primitives
@@ -72,3 +86,61 @@ for (const finish of [2, 'ink', 'chalk', 'neon']) {
     }
   })
 }
+
+
+test('Falcon uses the Studio armour geometry, materials and articulated end plates', async () => {
+  const runner = new Runner(new Group())
+  runner.finish(3)
+  const glb = encodeGlb(pack, 'falcon')
+  const { scene, animations } = await new GLTFLoader().parseAsync(glb.buffer, '')
+  const byMaterial = new Map()
+  scene.traverse(node => {
+    if (node.isSkinnedMesh) byMaterial.set(node.material.name, node)
+  })
+  const names = new Map()
+  for (const [name, mat] of Object.entries(runner.mat)) {
+    names.set(mat, name)
+    const loaded = byMaterial.get(name).material
+    assert.deepEqual(loaded.color.toArray(), mat.color.toArray())
+    assert.equal(loaded.metalness, mat.metalness)
+    assert.equal(loaded.roughness, mat.roughness)
+    for (const key of ['r', 'g', 'b']) {
+      const expected = mat.emissive[key] * mat.emissiveIntensity
+      assert(Math.abs(loaded.emissive[key] * loaded.emissiveIntensity - expected) < 1e-6)
+    }
+  }
+
+  // Compare rendered plate positions rather than only checking joint centres.
+  const groups = [runner.hip, runner.waist, runner.torso, runner.collar, runner.head]
+  for (const { top, lower, end } of runner.limbs) groups.push(top, lower, end)
+  const mixer = new AnimationMixer(scene)
+  for (const id of ['run', 'P003', 'fight/cross', 'fight/sweep', 'fight/burst', 'routine']) {
+    const clip = pack.clips.find(c => c.id === id)
+    const time = clip.frames[Math.floor(clip.frames.length * .35)].time
+    runner.update(sample(clip, time, pack.rig))
+    runner.root.updateMatrixWorld(true)
+    const action = mixer.clipAction(animations.find(a => a.name === id))
+    action.reset().play()
+    action.time = time
+    mixer.update(0)
+    scene.updateMatrixWorld(true)
+    const counts = new Map()
+    for (const group of groups) group.traverse(mesh => {
+      if (!mesh.isMesh) return
+      const name = names.get(mesh.material)
+      const out = byMaterial.get(name)
+      const positions = mesh.geometry.attributes.position
+      const start = counts.get(name) ?? 0
+      counts.set(name, start + positions.count)
+      for (let i = 0; i < positions.count; i += 37) {
+        const expected = new Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)
+        const actual = out.getVertexPosition(start + i, new Vector3())
+        assert(actual.distanceTo(expected) < 1e-5, id + ' / ' + name + ' / ' + (start + i))
+      }
+    })
+    for (const [name, out] of byMaterial) {
+      assert.equal(out.geometry.attributes.position.count, counts.get(name))
+    }
+    action.stop()
+  }
+})
