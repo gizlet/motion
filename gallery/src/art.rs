@@ -154,6 +154,12 @@ pub fn accent(skin: Skin) -> Color {
         Skin::Ink => rgb(0xff9d69),
         Skin::Rig => rgb(0x69efd5),
         Skin::Neon => rgb(0x7ef9ff),
+        Skin::Chalk => rgb(0xffdb84),
+        Skin::Mech => rgb(0x74edff),
+        Skin::G1 => rgb(0x88f5dc),
+        Skin::Tesla => rgb(0xffcca5),
+        Skin::Male => rgb(0x97dbff),
+        Skin::Female => rgb(0xffbfa9),
     }
 }
 
@@ -191,6 +197,7 @@ pub fn miniature(item: &Entry, slot: &Place, skin: Skin) {
         Skin::Ink => rgb(0xfff9e9),
         Skin::Rig => rgb(0xdfffea),
         Skin::Neon => rgb(0xacf8ff),
+        _ => rgb(0xfff9e9),
     };
     let light = blend(
         rgb(0x92b3b5),
@@ -228,6 +235,9 @@ pub fn miniature(item: &Entry, slot: &Place, skin: Skin) {
         }
         let tone = if side == near { light } else { far };
         let tone = match skin {
+            Skin::Chalk | Skin::Mech | Skin::G1 | Skin::Tesla | Skin::Male | Skin::Female => {
+                blend(tone, accent(skin), active * 0.44)
+            }
             Skin::Ink => tone,
             Skin::Neon => {
                 if side == near {
@@ -347,6 +357,12 @@ pub fn figure(pose: Pose, item: Framing, skin: Skin, w: f32, h: f32) {
                     }
                 }
                 Skin::Rig => line(a, b, (u * 0.026).max(2.), color),
+                Skin::Chalk | Skin::Mech | Skin::G1 | Skin::Tesla | Skin::Male | Skin::Female => {
+                    let width = 0.061 * u;
+                    line(a, b, width, color);
+                    disk(a, width * 0.5, color);
+                    disk(b, width * 0.5, color)
+                }
                 Skin::Neon => {
                     line(a, b, u * 0.103, faded(color, 32));
                     line(a, b, u * 0.053, faded(color, 92));
@@ -358,6 +374,13 @@ pub fn figure(pose: Pose, item: Framing, skin: Skin, w: f32, h: f32) {
         }
     };
     let color = |idx: usize, on: bool| match skin {
+        Skin::Chalk | Skin::Mech | Skin::G1 | Skin::Tesla | Skin::Male | Skin::Female => {
+            if on {
+                PAPER
+            } else {
+                rgb(0xbfc6da)
+            }
+        }
         Skin::Ink => {
             if on {
                 rgb(0x141818)
@@ -406,7 +429,11 @@ pub fn figure(pose: Pose, item: Framing, skin: Skin, w: f32, h: f32) {
             disk(q, u * 0.026, PAPER)
         }
     }
-    let radius = 0.112 * u;
+    let radius = if skin == Skin::Chalk {
+        0.135 * u
+    } else {
+        0.112 * u
+    };
     disk(head, radius, core);
     if skin == Skin::Ink {
         stroke(
@@ -416,6 +443,29 @@ pub fn figure(pose: Pose, item: Framing, skin: Skin, w: f32, h: f32) {
             u * 0.04,
             RED,
         );
+    } else if skin == Skin::Chalk {
+        for x in [-0.29, 0.29] {
+            if c > -0.15 {
+                let eye = shift(head, radius * (x * c - s * 0.65), 0.);
+                line(
+                    shift(eye, 0., -radius * 0.15),
+                    shift(eye, 0., radius * 0.15),
+                    radius * 0.16,
+                    INK,
+                )
+            }
+        }
+        let q = shift(head, -radius * 0.25, -radius * 1.05);
+        let gold = rgb(0xffc451);
+        for x in [-0.42, 0., 0.42] {
+            stroke(
+                shift(q, x * radius * 0.52, 0.),
+                shift(q, x * radius, -radius * if x == 0. { 0.68 } else { 0.51 }),
+                radius * 0.55,
+                0.5,
+                gold,
+            );
+        }
     } else if skin == Skin::Neon {
         disk(head, radius * 0.84, rgb(0x20233d));
         for x in [-0.025, 0.025] {

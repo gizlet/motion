@@ -5,7 +5,7 @@ kind = "app"
 category = "app"
 subcategories = ["learning", "developer"]
 runtime = 1
-description = "Slow down a sprint, pause a kick, then turn the figure to study its balance. Explore 31 movements and poses on a shared 21-joint rig."
+description = "Watch 31 movements and poses in nine styles, from brush ink to articulated robots. Slow a sprint, pause a stride and turn the figure to study its balance."
 color = "#D8432B"
 icon = "store/icon.png"
 cover = "store/cover.jpg"
@@ -14,13 +14,18 @@ screenshots = [
     "store/screenshots/run.png",
     "store/screenshots/kick.png",
     "store/screenshots/split.png",
+    "store/screenshots/mech.png",
+    "store/screenshots/g1.png",
+    "store/screenshots/tesla.png",
+    "store/screenshots/male.png",
+    "store/screenshots/female.png",
 ]
 
 [names]
 zh-CN = "Motion 动作馆"
 
 [descriptions]
-zh-CN = "放慢奔跑，在抬腿的一瞬停下，再转到侧面看重心。用同一副 21 关节骨架观察 31 组动作与定姿。"
+zh-CN = "用水墨、机甲等九种形象观察 31 组动作与定姿。放慢奔跑，在抬腿的一瞬停下，再转到侧面看重心。"
 
 [about]
 en = "store/about.en.md"
@@ -33,18 +38,18 @@ actions = { zh-CN = "左右切换动作，上下切换分类" }
 
 [[controls]]
 button = "a"
-action = "Play, pause, replay or advance a still pose"
-actions = { zh-CN = "播放、暂停、重播或切到下个定姿" }
+action = "Pause, resume, advance a pose or confirm a skin"
+actions = { zh-CN = "暂停、继续、切到下个定姿或确认形象" }
 
 [[controls]]
 button = "b"
-action = "Go back or exit"
-actions = { zh-CN = "返回或退出" }
+action = "Close the picker, exit the native app or reset the web view"
+actions = { zh-CN = "关闭形象选择器、退出原生版或重置网页版" }
 
 [[controls]]
 button = "x"
-action = "Change the figure"
-actions = { zh-CN = "切换形象" }
+action = "Cycle through nine skins"
+actions = { zh-CN = "轮换九种形象" }
 
 [[controls]]
 button = "y"
@@ -60,6 +65,11 @@ actions = { zh-CN = "L1 向左转动视角，L2 后退一帧" }
 button = "r"
 action = "R1 rotates the view right. R2 advances one frame."
 actions = { zh-CN = "R1 向右转动视角，R2 前进一帧" }
+
+[[controls]]
+button = "select"
+action = "Open or close the skin picker"
+actions = { zh-CN = "打开或关闭形象选择器" }
 
 [[packages]]
 target = "aarch64-unknown-linux-gnu"

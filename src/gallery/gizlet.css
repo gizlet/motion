@@ -1,14 +1,15 @@
 html,body,main{width:100%;height:100%;overflow:hidden}
 .gzl{background:#182324;touch-action:none;user-select:none}
 .gzl .viewer{height:100%;min-height:0;padding:0;gap:18px}
-.gzl .app{width:min(96vw,136dvh,1320px);height:min(74dvh,78vw,920px);border-radius:10px;position:relative;container-type:size;--gold:#ffb97d;--ivory:#faf6e8}
+.gzl .app{width:min(96vw,136dvh,1320px);height:min(74dvh,78vw,920px);border-radius:10px;position:relative;overflow:clip;container-type:size;--gold:#ffb97d;--ivory:#faf6e8}
 .hosted .gzl .app{width:100%;height:100%;max-width:none;border-radius:0;box-shadow:none}
-.gzl .app:has(.screen[data-skin=neon]){--gold:#75e9ff}
-.gzl .app .screen{height:100%}
+.gzl .app:has(.screen:not([data-skin=ink])){--accent:var(--gold)}
+.gzl .app .screen:not([data-skin=ink]){--hot:var(--gold)}
+.gzl .app .screen{height:100%;overflow:clip}
 .gzl .app .screen #land{visibility:visible}
 .gzl #world,.gzl .shaded{height:61%;left:3%;top:3%;clip-path:inset(10% 0 7%)}
-.gzl .toptools,.gzl .workmodes,.gzl .dragtip,.gzl .floatTools,.gzl #looks,.hosted .gzl .padbar,
-.gzl .libtools .search,.gzl #count,.gzl .libtools .btn,.gzl .ticks,.gzl #look i:last-child{display:none}
+.gzl .toptools,.gzl .workmodes,.gzl .dragtip,.gzl .floatTools,.gzl .player,.hosted .gzl .padbar,
+.gzl .libtools .search,.gzl #count,.gzl .libtools .btn{display:none}
 
 .gzl .top,.gzl .vtools,.gzl .libtools{position:absolute;top:1.25%;height:7%;bottom:auto;left:4%;right:4%;gap:2cqw}
 .gzl .word{font-size:5cqh;letter-spacing:-.045em;gap:.22em}
@@ -29,22 +30,16 @@ html,body,main{width:100%;height:100%;overflow:hidden}
 .gzl #star{width:6.7cqh;height:6.7cqh}
 .gzl #star svg{width:4cqh;height:4cqh}
 
-.gzl .player{position:absolute;top:59%;height:8.5%;left:18%;width:64%;padding:0;gap:1cqw;border:0;color:var(--ivory);text-shadow:0 1px 4px #123}
-.gzl .transport{gap:.35cqw}
-.gzl .player .btn,.gzl #play{width:7cqh;height:7cqh;border-radius:50%}
-.gzl .player button:hover:enabled{background-color:#ffffff21}
-.gzl .player svg{width:3.7cqh;height:3.7cqh}
-.gzl #play{color:#183535;background:var(--ivory)}
-.gzl #play:hover{background:var(--gold)}
-.gzl .timing,.gzl #speed{font:500 max(9px,2.8cqh) var(--mono)}
-.gzl .timing span,.gzl #end{display:inline;color:#e8e9dc}
-.gzl .timing span{margin:0 .3em}
-.gzl #speed{min-width:6cqh;height:7cqh;border:none}
-.gzl #loop[aria-pressed=true]{color:var(--gold)}
-.gzl .line,.gzl #seek{height:100%}
-.gzl .line:after{height:max(1.5px,.44cqh);bottom:auto;background:linear-gradient(90deg,var(--gold) var(--at),#f0f6ef69 var(--at))}
-.gzl #seek::-webkit-slider-thumb{width:2.1cqh;height:2.1cqh;background:var(--gold);box-shadow:0 0 0 1px #41342544;border-radius:50%}
-.gzl #seek::-moz-range-thumb{width:2.1cqh;height:2.1cqh;background:var(--gold);border-radius:50%}
+.gzl #look{height:100%;-webkit-tap-highlight-color:transparent}
+.gzl #look i:last-child{transform:rotate(180deg)}
+.gzl #look[aria-expanded=true] i:last-child{transform:none}
+.gzl #looks{top:110%;bottom:auto;left:auto;right:0;grid-template-columns:repeat(3,1fr);width:min(64cqw,76cqh);padding:1.6cqh;gap:.6cqh;background:#122327f5;color:#f6f1e5;border:1px solid #f0e6cf40;border-radius:2.6cqh;backdrop-filter:blur(8px);box-shadow:0 1.2cqh 4cqh #111a1f55}
+.gzl #looks button{gap:.8cqh;font-size:max(10px,3.2cqh);padding:1.4cqh 0;min-height:13cqh;border-radius:1.3cqh}
+.gzl #looks button.cursor{outline:1.5px solid var(--gold);outline-offset:-2px}
+.gzl #looks button:hover{background:#ffffff22}
+.gzl #looks button[aria-pressed=true]{color:var(--gold);background:#ffffff12;box-shadow:0 0 0 1px var(--gold) inset}
+.gzl #looks .swatch{width:6cqh;height:6cqh;background:none;box-shadow:none}
+.gzl #looks svg{width:100%;height:100%}
 
 .gzl .library{position:absolute;inset:0;pointer-events:none;padding:0}
 .gzl .libtools{justify-content:center}
@@ -54,7 +49,7 @@ html,body,main{width:100%;height:100%;overflow:hidden}
 .gzl #groups svg{width:1em;height:1em}
 .gzl #groups button[aria-pressed=true],.gzl #groups button:hover{opacity:1}
 .gzl #groups button[aria-pressed=true]:after{bottom:0;height:max(1px,.4cqh)}
-.gzl #frames,.gzl #empty{pointer-events:auto;position:absolute;inset:66% 0 7%;padding:0;overflow:clip;touch-action:none;color:var(--ivory)}
+.gzl #frames,.gzl #empty{pointer-events:auto;position:absolute;inset:60% 0 10%;padding:0;overflow:clip;touch-action:none;color:var(--ivory)}
 .gzl #frames{display:block;cursor:grab}
 .gzl #frames .motion{position:absolute;left:50%;top:0;translate:-50% 0;height:100%;padding:0;gap:0;border:none;box-shadow:none;background:none;color:inherit;font-size:max(9px,3.15cqh);line-height:1.4}
 .gzl #frames:active,.gzl #frames:active .motion{cursor:grabbing}
@@ -62,14 +57,20 @@ html,body,main{width:100%;height:100%;overflow:hidden}
 .gzl #frames canvas{height:81%;width:100%}
 .gzl #frames .pin{top:8%;right:14%;font-size:2.8cqh}
 .gzl #empty{font-size:max(10px,3.2cqh);min-height:0}
-.gzl #hints{position:absolute;bottom:1.7%;width:100%;display:flex;justify-content:center;color:#cadad4;font-size:max(8px,2.65cqh);gap:3cqw}
-.gzl #hints b{color:var(--gold);font-size:inherit;margin-right:.25em}
+.gzl #hints{position:absolute;bottom:1%;width:100%;display:flex;justify-content:center;color:var(--ivory);font-size:min(3.6cqh,3cqw);font-weight:570;gap:3cqw}
+.gzl #hints>span,.gzl #hints button{display:flex;align-items:center;gap:.38em}
+.gzl #hints button{height:8.5cqh;-webkit-tap-highlight-color:transparent}
+.gzl #hints b{margin:0;display:grid;place-items:center;width:1.45em;height:1.45em;font:800 1em var(--mono);border-radius:.42em;background:var(--gold);color:#172729}
+.gzl #hints>button b{border-radius:50%}
+.gzl #hints button:hover b{background:#fff8dc}
+.gzl #hints button:active b{transform:scale(.88)}
+.gzl #rate{font-variant-numeric:tabular-nums}
 .gzl .padbar{display:grid;grid-template-columns:repeat(5,1fr);gap:9px 16px}
 .gzl .padbar button{margin:0;width:clamp(26px,7vh,48px);height:clamp(26px,7vh,48px);border:1px solid #526764;background:#0f1918}
 .gzl .padbar button:active,.gzl .padbar [data-action=a]{background:#c23b23}
 @container(max-width:460px){
  .gzl #angle,.gzl #groups svg{display:none}
- .gzl .player{left:7%;width:86%}
+ .gzl #hints{gap:2cqw}
 }
 @media(max-height:500px){
  .gzl .viewer{gap:4px}

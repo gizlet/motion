@@ -12,14 +12,42 @@ pub enum Skin {
     Ink,
     Rig,
     Neon,
+    Chalk,
+    Mech,
+    G1,
+    Tesla,
+    Male,
+    Female,
 }
 impl Skin {
+    pub const ALL: [Self; 9] = [
+        Self::Ink,
+        Self::Rig,
+        Self::Neon,
+        Self::Chalk,
+        Self::Mech,
+        Self::G1,
+        Self::Tesla,
+        Self::Male,
+        Self::Female,
+    ];
     pub fn next(self) -> Self {
-        match self {
-            Self::Ink => Self::Rig,
-            Self::Rig => Self::Neon,
-            Self::Neon => Self::Ink,
-        }
+        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+    }
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|s| *s == self).unwrap()
+    }
+    pub fn label(self, zh: bool) -> &'static str {
+        let names = if zh {
+            [
+                "水墨", "骨架", "霓虹", "极简", "机甲", "G1", "Tesla", "男骨", "女骨",
+            ]
+        } else {
+            [
+                "Ink", "Rig", "Neon", "Chalk", "Mech", "G1", "Tesla", "Male", "Female",
+            ]
+        };
+        names[self.index()]
     }
 }
 pub const SPEEDS: [f64; 4] = [1., 0.5, 0.25, 2.];
@@ -164,6 +192,7 @@ pub struct Gallery<'a> {
     pub skin: Skin,
     pub angle: f32,
     pub speed: usize,
+    pub picker: Option<usize>,
     pub scroll: Scroll,
     pub player: Player<'a>,
     lens: Option<(Framing, f64, f64)>,
@@ -196,6 +225,7 @@ impl<'a> Gallery<'a> {
             speed: 0,
             held: [false; BUTTONS],
             repeat: [0.; 2],
+            picker: None,
             scroll: Scroll::default(),
         };
         v.find("base/run");
@@ -275,6 +305,9 @@ impl<'a> Gallery<'a> {
         self.playing = false;
     }
     pub fn tick(&mut self, dt: f64) {
+        if self.picker.is_some() {
+            return;
+        }
         self.scroll.advance(dt as f32);
         if self.playing || self.lens.is_some() {
             let step = if self.playing {
@@ -282,11 +315,16 @@ impl<'a> Gallery<'a> {
             } else {
                 dt
             };
+            let before = self.time;
             self.player.advance(step);
             if self.playing {
                 self.time = self.player.time();
                 if !self.entry().clip.is_looping() && self.time >= self.entry().clip.duration() {
-                    self.playing = false
+                    // Only the gallery loops one-shots. Preserve the original
+                    // pack behaviour for games and keep the fraction past the cut.
+                    self.time = (before + step).rem_euclid(self.entry().clip.duration());
+                    self.player.seek(self.time);
+                    self.lens = None;
                 }
             }
             if let Some((_, t, duration)) = &mut self.lens {
@@ -299,7 +337,23 @@ impl<'a> Gallery<'a> {
     }
     pub fn press(&mut self, b: Button) {
         use Button::*;
+        if let Some(index) = self.picker {
+            match b {
+                Up => self.picker = Some((index + 6) % 9),
+                Down => self.picker = Some((index + 3) % 9),
+                Left => self.picker = Some((index + 8) % 9),
+                Right | X => self.picker = Some((index + 1) % 9),
+                A => {
+                    self.skin = Skin::ALL[index];
+                    self.picker = None;
+                }
+                B | Select => self.picker = None,
+                _ => {}
+            }
+            return;
+        }
         match b {
+            Select => self.picker = Some(self.skin.index()),
             Left | Right => {
                 let n = self.groups[self.group].len();
                 self.select(
@@ -339,7 +393,12 @@ impl<'a> Gallery<'a> {
             let first = pressed && !self.held[b as usize];
             self.held[b as usize] = pressed;
             match b {
-                Button::B if first => return false,
+                Button::B if first && self.picker.is_none() => return false,
+                _ if self.picker.is_some() => {
+                    if first {
+                        self.press(b)
+                    }
+                }
                 Button::Left | Button::Right => {
                     let idx = usize::from(b == Button::Right);
                     if first {
@@ -361,7 +420,10 @@ impl<'a> Gallery<'a> {
                 _ => {}
             }
         }
-        self.angle = (self.angle + frame.mapped.sticks[1].0 * dt as f32 * 160.).rem_euclid(360.);
+        if self.picker.is_none() {
+            self.angle =
+                (self.angle + frame.mapped.sticks[1].0 * dt as f32 * 160.).rem_euclid(360.);
+        }
         true
     }
 }
@@ -386,6 +448,33 @@ mod tests {
         assert_eq!(v.time, 0.);
         assert_eq!(v.player.sample(), v.entry().clip.sample(0.));
         assert!(v.lens.is_none());
+    }
+    #[test]
+    fn all_skins_retain_pose_camera_and_speed() {
+        let lib = Library::builtin().unwrap();
+        let mut v = Gallery::new(&lib);
+        v.tick(0.36);
+        let pose = v.player.sample();
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..9 {
+            seen.insert(v.skin.index());
+            v.press(Button::X);
+            assert_eq!(v.player.sample(), pose);
+        }
+        assert_eq!(seen.len(), 9);
+        assert_eq!(v.skin, Skin::Ink);
+        v.press(Button::Select);
+        v.press(Button::Up);
+        v.press(Button::Left);
+        v.tick(0.5);
+        assert_eq!(v.player.sample(), pose);
+        v.press(Button::A);
+        assert_eq!(v.skin, Skin::G1);
+        v.press(Button::Select);
+        v.press(Button::Right);
+        v.press(Button::B);
+        assert_eq!(v.skin, Skin::G1);
+        assert!(v.picker.is_none());
     }
     #[test]
     fn gallery_reaches_each_clip() {
@@ -420,9 +509,13 @@ mod tests {
         assert!(!v.playing);
         assert!(v.find("fight/kick"));
         v.tick(10.);
-        assert!(!v.playing);
+        assert!(v.playing);
+        assert!((v.time - 5.0_f64.rem_euclid(v.entry().clip.duration())).abs() < 1e-7);
         v.press(Button::A);
-        assert_eq!(v.time, 0.);
+        let held = v.time;
+        v.tick(1.);
+        assert_eq!(v.time, held);
+        v.press(Button::A);
         assert!(v.playing);
         v.find("base/P072");
         assert!(!v.playing);

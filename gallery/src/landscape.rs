@@ -1,8 +1,11 @@
-//! A single ink wash shared by all poses. Frame the painting around the sun
+//! Each skin has a single static painting. Frame it around the sun
 //! so it stays round and in place as the viewport changes.
-use crate::art::{line, point, rect, rgb};
+use crate::art::{point, rect, rgb};
 use crate::state::Skin;
 use motion::ffi::{self as rl, Color};
+
+#[path = "night.rs"]
+mod night;
 
 const W: usize = 1408;
 const H: usize = 768;
@@ -344,67 +347,82 @@ fn bake() -> Vec<Color> {
     px
 }
 
-pub struct Landscape(rl::Texture2D);
+// One active GPU texture. Keep the last three paintings in CPU memory for
+// rapid switching without a second render, at most 7.4 MiB total.
+pub struct Landscape {
+    texture: Option<rl::Texture2D>,
+    recent: Vec<(Skin, Vec<Color>)>,
+}
 impl Drop for Landscape {
     fn drop(&mut self) {
-        unsafe { rl::UnloadTexture(self.0) }
+        if let Some(tex) = self.texture.take() {
+            unsafe { rl::UnloadTexture(tex) }
+        }
     }
 }
 impl Landscape {
     pub fn new() -> Self {
-        // raylib uploads the pixels synchronously, leaving ownership with Vec.
-        let mut pixels = bake();
+        Self {
+            texture: None,
+            recent: Vec::with_capacity(3),
+        }
+    }
+
+    fn select(&mut self, skin: Skin) -> rl::Texture2D {
+        if let Some(tex) = self.texture {
+            if self.recent[0].0 == skin {
+                return tex;
+            }
+        }
+        if let Some(i) = self.recent.iter().position(|(key, _)| *key == skin) {
+            self.recent[..=i].rotate_right(1);
+        } else {
+            self.recent.truncate(2);
+            let pixels = if skin == Skin::Ink {
+                bake()
+            } else {
+                night::bake(skin)
+            };
+            self.recent.insert(0, (skin, pixels));
+        }
+        let (width, height) = if skin == Skin::Ink {
+            (W, H)
+        } else {
+            (night::WIDTH, night::HEIGHT)
+        };
+        // Both LoadTextureFromImage and UpdateTexture copy synchronously.
         let image = rl::Image {
-            data: pixels.as_mut_ptr().cast(),
-            width: W as i32,
-            height: H as i32,
+            data: self.recent[0].1.as_mut_ptr().cast(),
+            width: width as i32,
+            height: height as i32,
             mipmaps: 1,
             format: rl::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32,
         };
         unsafe {
+            if let Some(tex) = self.texture {
+                if tex.width == image.width && tex.height == image.height {
+                    rl::UpdateTexture(tex, image.data);
+                    return tex;
+                }
+                rl::UnloadTexture(tex);
+            }
             let tex = rl::LoadTextureFromImage(image);
             rl::SetTextureFilter(tex, rl::TextureFilter::TEXTURE_FILTER_BILINEAR as i32);
-            Self(tex)
+            self.texture = Some(tex);
+            tex
         }
     }
-    pub fn paint(&self, w: f32, h: f32, skin: Skin) {
-        if skin != Skin::Ink {
-            let (sky, glow, floor, mut mesh) = if skin == Skin::Rig {
-                (0x0e1721, 0x203d46, 0x0b151f, rgb(0x83d8cc))
-            } else {
-                (0x100f25, 0x312959, 0x0c1023, rgb(0xab99ff))
-            };
-            let y = (h * 0.56).round();
-            unsafe {
-                rl::DrawRectangleGradientV(0, 0, w as i32, y as i32, rgb(sky), rgb(glow));
-                rl::DrawRectangleGradientV(
-                    0,
-                    y as i32,
-                    w as i32,
-                    (h - y) as i32,
-                    rgb(glow),
-                    rgb(floor),
-                );
-            }
-            mesh.a = 26;
-            let mid = w * 0.555;
-            for i in -12..=12 {
-                let d = i as f32 * h * 0.101;
-                line(point(mid + d, y), point(mid + d * 3.7, h), 1., mesh);
-            }
-            for z in [0., 0.022, 0.049, 0.082, 0.125, 0.183, 0.268, 0.405] {
-                line(point(0., y + h * z), point(w, y + h * z), 1., mesh)
-            }
-            return;
-        }
-        let width = (H as f32 * w / h).min(W as f32);
+
+    pub fn paint(&mut self, w: f32, h: f32, skin: Skin) {
+        let tex = self.select(skin);
+        let width = (tex.height as f32 * w / h).min(tex.width as f32);
         let height = width * h / w;
         unsafe {
             rl::DrawTexturePro(
-                self.0,
+                tex,
                 rect(
-                    (W as f32 - width) * SUN,
-                    (H as f32 - height) * 0.56,
+                    (tex.width as f32 - width) * SUN,
+                    (tex.height as f32 - height) * 0.56,
                     width,
                     height,
                 ),

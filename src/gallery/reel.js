@@ -1,6 +1,7 @@
 import {projected} from './illustration.js'
 import {clamp,rig,solve} from '../motion.js'
 import {paper} from './landscape.js'
+import {sky,glowColor} from './skies.js'
 
 // Fit one camera for the whole clip. Keep the headband, hands and feet
 // clear of the tabs, even on a high kick or at the top of a jump.
@@ -85,7 +86,7 @@ export function createReel(strip,move){
    return {
      focus,
      x:width*.402*(.56*arc+.44*offset/far),
-     y:height*(.021*(1-focus)+.047*depth)/.27,
+     y:height*(.022*(1-focus)+.048*depth)/.30,
      scale:perspective*(1-.21*depth)*(.9+.225*focus),
      yaw:-angle*30,
      opacity:clamp((far+.5-Math.abs(offset))*2,0,1)*(1-.33*depth)
@@ -96,7 +97,8 @@ export function createReel(strip,move){
    width=strip.clientWidth;height=strip.clientHeight
    visible=width>=760&&aspect>1.56?7:5
    step=width/visible
-   accent=skin==='neon'?'#6cf9ff':'#ffb26e'
+   accent=glowColor(skin)
+   strip.closest('.app').style.setProperty('--gold',accent)
    dirty=true
  }
  function populate(entries,selected){
@@ -186,19 +188,7 @@ export function scenery(canvas,w,h,d,skin){
  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
  const c=canvas.getContext('2d')
  c.scale(d,d)
- if(skin!=='ink'){
-   const grid=c.createLinearGradient(0,h*.4,0,h)
-   grid.addColorStop(0,'#608ed200');grid.addColorStop(.4,'#8fc9ef4a');grid.addColorStop(1,'#90b7ef0c')
-   c.strokeStyle=grid;c.lineWidth=.75;c.beginPath()
-   for(let i=-24;i<=24;i++){
-     c.moveTo(w*(.555+i*.015),h*.4);c.lineTo(w*(.555+i*.16),h)
-   }
-   for(let i=1;i<=10;i++){
-     const y=h*(.4+.006*i*i)
-     c.moveTo(0,y);c.lineTo(w,y)
-   }
-   c.stroke();return
- }
+ if(skin!=='ink')return sky(c,w,h,skin)
  const hills=document.createElement('canvas')
  paper(hills,w*1.07,h*.637,d)
  c.fillStyle='#f2eee3';c.fillRect(0,0,w,h)

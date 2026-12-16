@@ -2,12 +2,13 @@
 mod art;
 mod carousel;
 mod landscape;
+mod models;
 use carousel::{Layout, Pointer};
 use landscape::Landscape;
 mod state;
 
 use art::{disk, line, point, rgb, INK, PAPER, RED};
-use gizlet_device_input::Input;
+use gizlet_device_input::{Button, Input};
 use motion::{ffi as rl, Library};
 use rayui::{
     paint::Painter,
@@ -23,7 +24,8 @@ use std::{env, error::Error, ffi::CString};
 fn draw(
     v: &Gallery,
     ui: &mut Painter,
-    bg: &Landscape,
+    bg: &mut Landscape,
+    meshes: &mut models::Models,
     ripples: &art::Ripple,
     view: Layout,
     zh: bool,
@@ -38,7 +40,10 @@ fn draw(
         (PAPER, water)
     };
     bg.paint(w, h, v.skin);
-    art::figure(v.player.sample(), v.lens(), v.skin, w, h * 0.62);
+    let pose = v.player.sample();
+    if !meshes.draw(v.skin, pose, v.lens(), w, h) {
+        art::figure(pose, v.lens(), v.skin, w, h * 0.632);
+    }
     let x = 24. * k;
     let header = 25. * k;
     // Brush-cut Motion wordmark. The same mark is used by the web gallery.
@@ -52,11 +57,7 @@ fn draw(
         line(mark(u, a), mark(b, d), 4. * k, accent)
     }
     ui.text_mid("Motion", x + 24. * k, header, 22. * k, Display, fg);
-    let skin = match v.skin {
-        Skin::Ink => label("水墨", "Ink"),
-        Skin::Rig => label("骨架", "Rig"),
-        Skin::Neon => label("霓虹", "Neon"),
-    };
+    let skin = v.skin.label(zh);
     let angle = if v.angle > 180. {
         v.angle - 360.
     } else {
@@ -64,12 +65,20 @@ fn draw(
     };
     ui.text_right(
         &format!("{skin}   /   {angle:.0}°"),
-        w - x,
+        w - x - 17. * k,
         header,
-        14. * k,
+        16. * k,
         Bold,
         fg,
     );
+    for side in [-1., 1.] {
+        line(
+            point(w - x - 4. * k, header + 2. * k),
+            point(w - x + (side * 4.5 - 4.) * k, header - 2. * k),
+            2. * k,
+            accent,
+        );
+    }
     let groups = [
         label("基础", "Basics"),
         label("格斗", "Arena"),
@@ -115,84 +124,6 @@ fn draw(
     ui.text_mid(title, x, cy + 35. * k, size, Display, fg);
     ui.text_mid(&item.key, x, cy + 68. * k, 14. * k, Bold, fg);
 
-    // The player floats on the lake, with the water visible between ticks.
-    let cy = view.play_y();
-    let a = point(37. * k, cy);
-    disk(a, 14.7 * k, PAPER);
-    if v.playing {
-        for dx in [-2.7, 2.7] {
-            line(
-                point(a.x + dx * k, cy - 5. * k),
-                point(a.x + dx * k, cy + 5. * k),
-                2.4 * k,
-                INK,
-            )
-        }
-    } else {
-        unsafe {
-            rl::DrawTriangle(
-                point(a.x - 3. * k, cy - 6. * k),
-                point(a.x - 3. * k, cy + 6. * k),
-                point(a.x + 6.5 * k, cy),
-                INK,
-            )
-        }
-    }
-    let duration = item.clip.duration();
-    let timing = if item.still() {
-        label("单帧定姿", "Still pose").to_owned()
-    } else {
-        format!("{:.2} / {:.2}", v.time, duration)
-    };
-    ui.text_mid(&timing, 61. * k, cy, 13. * k, Bold, PAPER);
-    let (a, b) = view.rail();
-    let pos = a + (b - a) * (v.time / duration) as f32;
-    if item.still() {
-        let y = cy;
-        let next = v.groups[v.group].len();
-        for i in 0..next {
-            let x = a + (b - a) * i as f32 / (next - 1) as f32;
-            disk(
-                point(x, y),
-                if i == v.index { 4.8 * k } else { 2.5 * k },
-                if i == v.index {
-                    water
-                } else {
-                    art::faded(PAPER, 142)
-                },
-            );
-        }
-        ui.text_right(
-            &format!("{:02} / {next}", v.index + 1),
-            w - x,
-            cy,
-            14. * k,
-            Bold,
-            PAPER,
-        );
-    } else {
-        line(point(a, cy), point(b, cy), 1.4 * k, art::faded(PAPER, 120));
-        for i in 0..=40 {
-            let tx = a + (b - a) * i as f32 / 40.;
-            let t = if i % 5 == 0 { 4. } else { 1.6 };
-            line(
-                point(tx, cy - t * k),
-                point(tx, cy + t * k),
-                k,
-                art::faded(PAPER, 124),
-            );
-        }
-        line(point(a, cy), point(pos, cy), 2.4 * k, water);
-        disk(point(pos, cy), 5.2 * k, water);
-        ui.text_right(
-            &format!("{}x", SPEEDS[v.speed]),
-            w - x,
-            cy,
-            15. * k,
-            Bold,
-            PAPER,
-        );
-    }
     for (idx, _) in v.groups[v.group].iter().enumerate() {
         if let Some(slot) = view.position(idx, v) {
             ripples.draw(&slot, v.skin);
@@ -207,7 +138,7 @@ fn draw(
         let muted = art::blend(rgb(0xa6bfbd), PAPER, slot.scale * 0.57);
         let color = art::faded(art::blend(muted, water, focus), (255. * slot.alpha) as u8);
         let name = if zh { e.zh } else { e.en };
-        let size = (13. + focus * 2.0) * k;
+        let size = (15. + focus * 2.0) * k;
         let width = (slot.width + 8. * k).max(50. * k);
         let text_size = size.min(size * width / ui.measure(name, size, Bold));
         let y = slot.floor + 17. * k + focus * 7. * k;
@@ -225,10 +156,76 @@ fn draw(
         }
         ui.text_center(name, slot.x, y, text_size, Bold, color);
     }
-    let muted = rgb(0xc1d1ce);
+    if let Some(selected) = v.picker {
+        unsafe {
+            rl::DrawRectangle(0, 0, w as i32, h as i32, art::faded(rgb(0x060e1a), 160));
+        }
+        let panel = art::rect(w * 0.5 - 181. * k, h * 0.5 - 128. * k, 362. * k, 256. * k);
+        unsafe { rl::DrawRectangleRounded(panel, 0.12, 5, rgb(0x14232e)) }
+        ui.text_center(
+            label("选择形象", "Choose a skin"),
+            w / 2.,
+            panel.y + 25. * k,
+            21. * k,
+            Bold,
+            PAPER,
+        );
+        for (i, model) in Skin::ALL.into_iter().enumerate() {
+            let tile = view.tile(i);
+            let tint = art::accent(model);
+            let focused = i == selected;
+            let fill = if focused { tint } else { rgb(0x243946) };
+            unsafe { rl::DrawRectangleRounded(tile, 0.32, 5, fill) }
+            disk(
+                point(tile.x + 13. * k, tile.y + tile.height / 2.),
+                3.2 * k,
+                if focused { INK } else { tint },
+            );
+            ui.text_center(
+                model.label(zh),
+                tile.x + tile.width / 2. + 3. * k,
+                tile.y + tile.height / 2.,
+                18. * k,
+                Bold,
+                if focused { INK } else { PAPER },
+            );
+        }
+        ui.text_center(
+            label(
+                "方向键选择    A 确认    B 返回",
+                "D-pad to choose    A Apply    B Back",
+            ),
+            w / 2.,
+            panel.y + 232. * k,
+            16. * k,
+            Bold,
+            PAPER,
+        );
+        return;
+    }
+    footer(v, ui, view, zh, None);
+}
+
+// Use the rendered glyph widths for both positioning and desktop hit testing.
+fn footer(
+    v: &Gallery,
+    ui: &mut Painter,
+    view: Layout,
+    zh: bool,
+    click: Option<f32>,
+) -> Option<Button> {
+    let Layout { w, h, k, .. } = view;
+    let item = v.entry();
+    let water = art::accent(v.skin);
+    let label = |cn, en| if zh { cn } else { en };
+    let speed = if v.speed == 0 {
+        label("倍速", "Speed").into()
+    } else {
+        format!("{}x", SPEEDS[v.speed])
+    };
     let hints = [
-        ("leftright", label("动作", "Clip")),
-        ("updown", label("分类", "Group")),
+        ("<>", label("动作", "Clip")),
+        ("^v", label("分类", "Group")),
         (
             "A",
             if item.still() {
@@ -240,7 +237,7 @@ fn draw(
             },
         ),
         ("X", label("换肤", "Skin")),
-        ("Y", label("倍速", "Speed")),
+        ("Y", speed.as_str()),
         ("L1 R1", label("旋转", "Orbit")),
         ("L2 R2", label("逐帧", "Step")),
         ("B", label("退出", "Exit")),
@@ -250,43 +247,102 @@ fn draw(
         .iter()
         .enumerate()
         .filter(|(i, _)| !item.still() || (*i != 4 && *i != 6));
-    let total = visible
+    // Fit the actual glyph widths, including the longer English labels.
+    let desired = 19.5 * k;
+    let pair_width = ui.measure("L2 R2", 16. * k, Bold) + 10. * k;
+    let badge_width = |i| match i {
+        0 | 1 => 24. * k,
+        5 | 6 => pair_width,
+        _ => 21. * k,
+    };
+    let span = visible
         .clone()
-        .map(|(i, (key, text))| {
-            let key_w = if i < 2 {
-                19. * k
-            } else {
-                ui.measure(key, 13. * k, Bold)
-            };
-            key_w + ui.measure(text, 14. * k, Regular) + 5. * k
-        })
+        .map(|(i, (_, title))| badge_width(i) + ui.measure(title, desired, Bold) + 5. * k)
         .sum::<f32>();
-    let gap = (w - total - 44. * k) / (rows - 1) as f32;
-    let mut left = 22. * k;
-    let y = h - 17. * k;
+    let ratio = ((w - 32. * k - (rows - 1) as f32 * 10. * k) / span).min(1.);
+    let size = desired * ratio;
+    let t = ratio * k;
+    let y = h - 24. * k;
+    let gap = (w - span * ratio - 32. * k) / (rows - 1) as f32;
+    let mut left = 16. * k;
     for (i, (key, text)) in visible {
+        let badge = badge_width(i) * ratio;
+        let width = badge + 5. * t + ui.measure(text, size, Bold);
+        if let Some(x) = click {
+            if x >= left - gap / 2. && x < left + width + gap / 2. {
+                let second = x >= left + width / 2.;
+                use Button::*;
+                return Some(match i {
+                    0 => {
+                        if second {
+                            Right
+                        } else {
+                            Left
+                        }
+                    }
+                    1 => {
+                        if second {
+                            Down
+                        } else {
+                            Up
+                        }
+                    }
+                    2 => A,
+                    3 => X,
+                    4 => Y,
+                    5 => {
+                        if second {
+                            R1
+                        } else {
+                            L1
+                        }
+                    }
+                    6 => {
+                        if second {
+                            R2
+                        } else {
+                            L2
+                        }
+                    }
+                    _ => B,
+                });
+            }
+            left += width + gap;
+            continue;
+        }
         if i < 2 {
-            for s in [-1., 1.] {
+            for sign in [-1., 1.] {
                 let a = if i == 0 {
-                    point(left + 9.5 * k + 7. * k * s, y)
+                    point(left + 12. * t + 9. * t * sign, y)
                 } else {
-                    point(left + 9.5 * k + 5. * k * s, y + 2. * k * s)
+                    point(left + 12. * t + 6. * t * sign, y + 3. * t * sign)
                 };
-                for t in [-1., 1.] {
-                    let b = if i == 0 {
-                        point(a.x - s * 3.5 * k, a.y + t * 3.5 * k)
+                for d in [-1., 1.] {
+                    let to = if i == 0 {
+                        point(a.x - sign * 4.7 * t, a.y + d * 5.2 * t)
                     } else {
-                        point(a.x + t * 3.5 * k, a.y - s * 4. * k)
+                        point(a.x + d * 4.5 * t, a.y - sign * 5. * t)
                     };
-                    line(a, b, 1.65 * k, water);
+                    line(a, to, 2.35 * t, water);
                 }
             }
-            left += 24. * k;
         } else {
-            left += ui.text_mid(key, left, y, 13. * k, Bold, water) + 5. * k;
+            let pair = i == 5 || i == 6;
+            let rect = art::rect(left, y - 10.5 * t, badge, 21. * t);
+            unsafe { rl::DrawRectangleRounded(rect, if pair { 0.45 } else { 1. }, 6, water) }
+            ui.text_center(
+                key,
+                left + badge / 2.,
+                y,
+                if pair { 16. * t } else { 18. * t },
+                Bold,
+                INK,
+            );
         }
-        left += ui.text_mid(text, left, y, 14. * k, Regular, muted) + gap;
+        ui.text_mid(text, left + badge + 5. * t, y, size, Bold, rgb(0xf7faf4));
+        left += width + gap;
     }
+    None
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -308,7 +364,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     if let Some(flag) = args.next() {
         if flag != "--screenshot" {
-            return Err("expected --screenshot PATH [CLIP] [ink|rig|neon] [WxH]".into());
+            return Err("expected --screenshot PATH [CLIP] [skin] [WxH]".into());
         }
         screenshot = Some(CString::new(args.next().ok_or("missing screenshot path")?)?);
         flags =
@@ -319,7 +375,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
         if let Some(skin) = args.next() {
-            v.skin = serde_json::from_value(serde_json::Value::String(skin))?
+            if skin == "picker" {
+                v.press(Button::Select)
+            } else {
+                v.skin = serde_json::from_value(serde_json::Value::String(skin))?
+            }
         }
         if let Some(dim) = args.next() {
             let (w, h) = dim.split_once('x').ok_or("expected WxH")?;
@@ -364,10 +424,11 @@ fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dy
         .iter()
         .flatten()
         .flat_map(|e| [e.en, e.zh])
-        .chain(["水墨骨架霓虹基础格斗定姿单帧动作分类下个暂停播放换肤倍速旋转逐帧退出°?"]);
+        .chain(["选择形象方向键确认返回极简机甲男女骨水墨骨架霓虹基础格斗定姿单帧动作分类下个暂停播放换肤倍速旋转逐帧退出°?"]);
     let mut ui = Painter::new(Fonts::new(font_seed), Theme::default());
     let mut input = Input::default();
-    let bg = Landscape::new();
+    let mut bg = Landscape::new();
+    let mut meshes = models::Models::default();
     let mut pointer = Pointer::default();
     let ripples = art::Ripple::new();
     v.settle();
@@ -385,7 +446,19 @@ fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dy
                 if !v.input(&input.read(rl::GetTime()), dt) {
                     break;
                 }
-                pointer.read(v, view);
+                let mouse = rl::GetMousePosition();
+                if v.picker.is_none() && mouse.y >= h - 44. * view.k && rl::IsMouseButtonPressed(0)
+                {
+                    match footer(v, &mut ui, view, zh, Some(mouse.x)) {
+                        Some(Button::B) => break,
+                        Some(Button::L1) => v.angle -= 15.,
+                        Some(Button::R1) => v.angle += 15.,
+                        Some(b) => v.press(b),
+                        None => {}
+                    }
+                } else {
+                    pointer.read(v, view);
+                }
                 v.tick(dt);
             }
             ui.scale = 1.;
@@ -393,7 +466,7 @@ fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dy
             ui.begin_frame();
             rl::BeginDrawing();
             rl::ClearBackground(PAPER);
-            draw(v, &mut ui, &bg, &ripples, view, zh);
+            draw(v, &mut ui, &mut bg, &mut meshes, &ripples, view, zh);
             rl::EndDrawing();
             frames += 1;
             if let Some(output) = output.filter(|_| frames >= 4) {

@@ -10,3 +10,8 @@ capture() {
 capture run base/run ink
 capture kick fight/kick neon
 capture split base/P075 rig
+capture mech fight/jab mech
+capture g1 base/routine g1
+capture tesla base/wave tesla
+capture male base/P011 male
+capture female base/P012 female

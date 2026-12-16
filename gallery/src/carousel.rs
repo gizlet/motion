@@ -80,13 +80,13 @@ impl Layout {
         let alpha = (far + 0.5 - offset.abs()).clamp(0., 0.5) / 0.5;
         Place {
             x,
-            floor: self.h * (0.83 + 0.021 * focus - 0.047 * z),
+            floor: self.h * (0.784 + 0.028 * focus - 0.048 * z),
             scale,
             turn: -a * 0.53,
             alpha,
             strength: focus,
             width: self.w / (self.count as f32) * 0.84 * scale,
-            height: self.h * 0.153 * scale,
+            height: self.h * 0.165 * scale,
         }
     }
     pub fn position(self, index: usize, v: &Gallery) -> Option<Place> {
@@ -96,16 +96,13 @@ impl Layout {
         let slot = self.place(d);
         (slot.alpha > 0.001).then_some(slot)
     }
-    pub fn play_y(self) -> f32 {
-        self.h * 0.628
-    }
-    pub fn rail(self) -> (f32, f32) {
-        (self.k * 148., self.w - self.k * 88.)
-    }
-    fn scrub(self, v: &mut Gallery, x: f32) {
-        if !v.entry().still() {
-            let (a, b) = self.rail();
-            v.seek(((x - a) / (b - a)) as f64 * v.entry().clip.duration());
+    pub fn tile(self, i: usize) -> rl::Rectangle {
+        let k = self.k;
+        rl::Rectangle {
+            x: self.w * 0.5 + ((i % 3) as f32 - 1.5) * 111. * k + 3. * k,
+            y: self.h * 0.5 + ((i / 3) as f32 - 1.5) * 56. * k + 3. * k,
+            width: 105. * k,
+            height: 50. * k,
         }
     }
     fn closest(self, v: &Gallery, x: f32) -> usize {
@@ -120,8 +117,9 @@ impl Layout {
 enum Drag {
     #[default]
     None,
-    Camera,
-    Timeline,
+    Camera {
+        moved: f32,
+    },
     Row {
         first: f32,
         last: f32,
@@ -137,24 +135,20 @@ impl Pointer {
     fn begin(&mut self, v: &mut Gallery, l: Layout, m: Vector2) {
         let x = m.x / l.k;
         self.drag = Drag::None;
-        if (m.y - l.play_y()).abs() <= 18. * l.k {
-            if x < 60. {
+        if v.picker.is_some() {
+            let hit = (0..9).find(|&i| {
+                let q = l.tile(i);
+                m.x >= q.x && m.x <= q.x + q.width && m.y >= q.y && m.y <= q.y + q.height
+            });
+            if let Some(i) = hit {
+                v.picker = Some(i);
                 v.press(Button::A)
-            } else if m.x > l.w - 77. * l.k {
-                v.press(Button::Y)
-            } else if !v.entry().still() {
-                self.drag = Drag::Timeline;
-                l.scrub(v, m.x)
             } else {
-                let (a, b) = l.rail();
-                if (a - 7. * l.k..=b + 7. * l.k).contains(&m.x) {
-                    let i = (((m.x - a) / (b - a)).clamp(0., 1.)
-                        * (v.groups[v.group].len() - 1) as f32)
-                        .round() as usize;
-                    v.select(v.group, i);
-                }
+                v.picker = None
             }
-        } else if m.y > l.h * 0.665 && m.y < l.h * 0.93 {
+            return;
+        }
+        if m.y > l.h * 0.59 && m.y < l.h * 0.90 {
             self.drag = Drag::Row {
                 first: m.x,
                 last: m.x,
@@ -170,15 +164,17 @@ impl Pointer {
         } else if x < 160. && (m.y - l.h * 0.19).abs() < 19. * l.k {
             v.press(Button::Down)
         } else if m.x > l.w - 147. * l.k && m.y < 55. * l.k {
-            v.press(Button::X)
-        } else {
-            self.drag = Drag::Camera
+            v.press(Button::Select)
+        } else if m.y < l.h * 0.90 {
+            self.drag = Drag::Camera { moved: 0. }
         }
     }
     fn update(&mut self, v: &mut Gallery, l: Layout, x: f32, dx: f32) {
         match &mut self.drag {
-            Drag::Camera => v.angle = (v.angle - dx * 0.55 / l.k).rem_euclid(360.),
-            Drag::Timeline => l.scrub(v, x),
+            Drag::Camera { moved } => {
+                *moved += dx.abs();
+                v.angle = (v.angle - dx * 0.55 / l.k).rem_euclid(360.);
+            }
             Drag::Row { first, last, moved } => {
                 if !*moved && (x - *first).abs() < 4. * l.k {
                     return;
@@ -204,6 +200,9 @@ impl Pointer {
             if hit != v.index {
                 v.select(v.group, hit)
             }
+        }
+        if matches!(self.drag, Drag::Camera{moved} if moved<3.*l.k) {
+            v.press(Button::A);
         }
         v.scroll.dragging = false;
         self.drag = Drag::None;
@@ -323,15 +322,18 @@ mod tests {
         assert_eq!(v.index, 3);
         v.press(Button::Down);
         v.press(Button::Down);
+        pointer.begin(&mut v, l, Vector2 { x: 590., y: 25. });
+        assert!(v.picker.is_some());
+        let q = l.tile(8);
         pointer.begin(
             &mut v,
             l,
             Vector2 {
-                x: l.rail().1,
-                y: l.play_y(),
+                x: q.x + 4.,
+                y: q.y + 4.,
             },
         );
-        assert_eq!(v.index, 9);
+        assert_eq!(v.skin, crate::state::Skin::Female);
     }
     #[test]
     fn swipe_stays_in_its_row() {

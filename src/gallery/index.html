@@ -59,7 +59,13 @@ __DOCBAR__
   </div>
   <div id="frames" aria-label="选择动作"></div><div id="empty" hidden><span></span><button>返回基础</button></div>
  </section>
- <div id="hints"><span><b>◀ ▶</b> 换动作</span><span><b>A</b> 播放</span><span><b>X</b> 换肤</span><span><b>Y</b> 倍速</span><span><b>L R</b> 转视角</span></div>
+ <div id="hints">
+  <span><button data-pad="left" aria-label="上个动作"><b>◀</b></button><button data-pad="right" aria-label="下个动作"><b>▶</b></button>换动作</span>
+  <button data-pad="a"><b>A</b><span id="toggleLabel">播放</span></button>
+  <button data-pad="x"><b>X</b>换肤</button>
+  <button data-pad="y" title="切换速度"><b>Y</b><span id="rate">1×</span></button>
+  <span><button data-pad="l1" aria-label="向左旋转"><b>L</b></button><button data-pad="r1" aria-label="向右旋转"><b>R</b></button>转视角</span>
+ </div>
 </section>
 <div class="padbar"><button data-pad="backward" aria-label="上个动作">◀</button><button data-pad="forward" aria-label="下个动作">▶</button><button data-pad="orbitL">L</button><button data-pad="rotate">R</button><button data-pad="speed">Y</button><button data-pad="look">X</button><button data-pad="cancel">B</button><button data-pad="play">A</button></div>
 </div>

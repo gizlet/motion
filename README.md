@@ -23,15 +23,16 @@ entry starts with its inspector open. Query parameters include `pose`, `skin`,
 Canvas 2D draws the ink illustration and Three.js renders the 3D models.
 The public web app works without a WebAssembly runtime.
 
-The [Gizlet gallery](GIZLET.md) targets Gizlet OS, Windows x64, macOS on Apple
-silicon and Intel, and the gizlet.io player. These packages focus on 31 motions,
-with ink, rig and neon views. Turn the 3D pose carousel by swiping across the
-miniatures, scrolling the wheel or clicking a figure. Drag on the main scene
-to orbit the camera. The D-pad changes clips and groups, A toggles
-playback or advances a still, X switches skins, Y changes speed, L1/R1 orbit,
-and L2/R2 step through frames. B exits the native app or resets the web view.
-Default desktop mappings include arrows, Space (A), Backspace (B), I (X), U (Y),
-Q/E (orbit) and Z/C (step). Use the host settings to change the mapping.
+The [Gizlet gallery](GIZLET.md) runs on Gizlet OS, Windows x64, macOS on
+Apple silicon and Intel, and the gizlet.io player. Browse 31 motions and poses
+with the D-pad or swipe, scroll or tap the 3D carousel. Movements loop
+automatically. A pauses, resumes or advances a still pose. Y changes speed,
+L1/R1 orbit the figure and L2/R2 step through frames. X cycles nine skins.
+Click the skin name at the top right to choose one directly. Select
+also opens the picker. B closes the picker, exits the native
+viewer or resets the web view. Default desktop keys include arrows, Space (A),
+Backspace (B), I (X), U (Y), O (Select), Q/E (orbit) and Z/C (step).
+Change the mapping in the host settings.
 
 ## Controls
 
