@@ -1,17 +1,27 @@
 # Motion
 
-[Motion Gallery](https://gizlet.github.io/motion/) · [Open Motion Studio](https://gizlet.github.io/motion/studio.html) · [Rust and JavaScript SDKs](sdk/README.md) · [Animation format](FORMAT.md) · [GLB export](GLB.md)
+[Open Motion](https://gizlet.github.io/motion/) · [Start with joint controls](https://gizlet.github.io/motion/studio.html) · [Rust and JavaScript SDKs](sdk/README.md) · [Animation format](FORMAT.md) · [GLB export](GLB.md)
 
 Motion is a 3D motion gallery, browser editor and animation toolkit for games. Rust and JavaScript share the same clips and joint order. Its shared skeleton has 21 joints, fixed bone lengths and wrist and ankle IK. The SDK includes 7 basic clips, 14 arena clips and 10 static poses. Studio adds 24 original figure studies for a total of 55 clips, including 34 still poses.
 
-## Gallery
+## Workspace
 
-Choose a thumbnail, drag to orbit, then pause or step through the motion.
-Switch between ink, neon, machine and skeleton views without losing the frame.
-Use **1:1** for a 1080 × 1080 PNG without interface elements. Choose **编辑台**
-to take the selected motion, time, skin and horizontal camera angle into Studio.
-Both pages run in JavaScript. Canvas 2D draws the ink illustration and Three.js
-renders the 3D models. The public web app works without a WebAssembly runtime.
+Choose a thumbnail, orbit the figure by dragging, then pause or step through the motion.
+**编辑姿势** pauses the current frame and reveals joint handles on the same canvas.
+You can also double-click a joint on a paused figure. Select a handle, adjust the
+coordinates or drag it, then use **记录当前帧** to update the timeline. **收起编辑**
+hides the tools and keeps the draft, camera, speed, selection and undo history.
+The phone layout places the inspector below the transport controls.
+
+**导出** saves the active clip, the full JSON pack, a GLB or a square PNG.
+**1:1** renders a clean 1080 × 1080 frame. Use **图谱** to open the reference
+atlas and **返回画布** to return. Export changes before leaving the page.
+
+Both URLs run the same self-contained application. The legacy `studio.html`
+entry starts with its inspector open. Query parameters include `pose`, `skin`,
+`at` (seconds), `yaw` (degrees) and `edit=1` or `edit=0`.
+Canvas 2D draws the ink illustration and Three.js renders the 3D models.
+The public web app works without a WebAssembly runtime.
 
 The [Gizlet gallery](GIZLET.md) targets Gizlet OS, Windows x64, macOS on Apple
 silicon and Intel, and the gizlet.io player. These packages focus on 31 motions,
@@ -21,9 +31,9 @@ and L2/R2 step through frames. B exits the native app or resets the web view.
 Default desktop mappings include arrows, Space (A), Backspace (B), I (X), U (Y),
 Q/E (orbit) and Z/C (step). Use the host settings to change the mapping.
 
-## Studio
+## Controls
 
-Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the viewport, including on a phone or in focus mode. A skin change preserves the pose, playhead, camera and edits. Studio remembers your selection in this browser.
+Choose a skin with the portrait button in the lower left of the viewport, including on a phone or in focus mode. A skin change preserves the pose, playhead, camera and edits. Studio remembers your selection in this browser.
 
 | Shortcut | Skin | Character |
 | --- | --- | --- |
@@ -39,9 +49,9 @@ Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the vie
 
 The two industrial robot studies are unofficial, independently modelled interpretations fitted to the shared human rig. They do not reproduce the machines' kinematics or physical dimensions.
 
-**GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the polar white mech. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出动作包** saves editable motion JSON independent of appearance.
+**GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the polar white mech. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出 → 全部动作** saves editable motion JSON independent of appearance.
 
-Select a motion on the left. Drag the background to orbit. Zoom with the wheel or use the camera presets to compare angles. Drag a joint to pose the character or adjust the X, Y and Z controls.
+Select a motion from the bottom filmstrip. Drag the background to orbit. Zoom with the wheel or use the camera presets to compare angles. Drag a joint to pose the character or adjust the X, Y and Z controls.
 
 - Space toggles playback. Left and Right step by 1/60 second. Click a diamond to seek to a key.
 - K records a keyframe. Changing the playhead, switching clips, starting playback or exporting captures a pending 3D edit. Undo with Ctrl or Command + Z.
@@ -59,7 +69,7 @@ Press **8** for the [male](https://gizlet.github.io/motion/studio.html?skin=anat
 
 These are two illustrative adult builds at the same rig height. The rib cage, shoulder girdle, pelvis, skull and limb thickness vary independently. Shoulder joint spacing is 368 mm and 330 mm respectively on the default rig. Hip socket spacing, limb lengths and foot pins stay fixed. Motion JSON retains the original rig. GLB bakes the selected proportions.
 
-The top-left selector frames the whole body, [skull](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=skull), [rib cage](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=chest), [pelvis](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=pelvis), hand or foot. Orbit by dragging and use **控制点** to overlay the 21 animation controls. Press **5** for the simple colour-coded rig on its own.
+The skeleton selector frames the whole body, [skull](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=skull), [rib cage](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=chest), [pelvis](https://gizlet.github.io/motion/studio.html?skin=anatomy&part=pelvis), hand or foot. Orbit by dragging and use **控制点** to overlay the 21 animation controls. Press **5** for the simple colour-coded rig on its own.
 
 The bones are modelled procedurally around a fixed drawing rig. The spine bends across a few control regions. Teeth, individual ribs, fingers and toes move with their parent segments. Overlap can occur in extreme poses. Use this model for drawing and motion studies. It is not a clinical or biomechanical model.
 
@@ -123,7 +133,7 @@ cargo run --locked --features raylib --example controls
 cargo run --locked --features raylib --example controls -- --list
 ```
 
-Open `docs/index.html` for the gallery or `docs/studio.html` for the editor. The generated files under `docs/` belong in version control. GitHub Pages serves the checked-in `docs` directory from main. Rebuild it after changes to the editor or its animation packs. The public build uses `data/motions.json`, `data/fight.json` and `src/studies.js`. It does not need any image files. Keep personal reference libraries outside this repository.
+Open `docs/index.html` to view or edit. With Playwright available, run `node tools/test-workspace.cjs` to verify the single-page editing flow on desktop and mobile. The generated files under `docs/` belong in version control. GitHub Pages serves the checked-in `docs` directory from main. Rebuild it after changes to the editor or its animation packs. The public build uses `data/motions.json`, `data/fight.json` and `src/studies.js`. It does not need any image files. Keep personal reference libraries outside this repository.
 
 Use `node tools/export-glb.js my-pack.json actor.glb` to export a motion pack with the polar white mech and baked animation. The Studio preview and GLB exporter use the same armour geometry and joint transforms. Select a finish in Studio to export a different colour scheme. The emission is stored in the model. The halo and moving exhaust are drawn in Studio.
 

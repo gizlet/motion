@@ -26,10 +26,13 @@ if(local){
   }
 }
 const js=buildSync({entryPoints:['src/app.js'],bundle:true,minify:true,legalComments:'none',charset:'utf8',write:false}).outputFiles[0].text.replace(/<\/script/gi,'<\\/script').replace(/[ \t]+$/gm,'')
-const fields={CSS:read('src/style.css').trim(),JS:js,LICENSE:read('node_modules/three/LICENSE').trim(),DATA:JSON.stringify(payload).replaceAll('<','\\u003c')}
-const html=read('src/template.html').replace('href="./index.html"',local?'href="https://gizlet.github.io/motion/"':'href="./index.html"').replace(/__([A-Z]+)__/g,(_,k)=>fields[k])
-const dest=local?'dist/Motion Studio.html':'docs/studio.html'
+const fields={CSS:read('src/style.css').trim()+'\n'+read('src/atlas-theme.css').trim(),JS:js,LICENSE:read('node_modules/three/LICENSE').trim(),DATA:JSON.stringify(payload).replaceAll('<','\\u003c')}
+const html=read('src/template.html').replace(/__([A-Z]+)__/g,(_,k)=>fields[k])
+const dest=local?'dist/Motion Studio.html':'docs/index.html'
 if(!local&&(/data:image\/(png|webp);base64|\/Users\/|\/Volumes\/|__DATA__|__JS__|__CSS__/.test(html)||html.length>3_000_000))throw Error('Unexpected content in public bundle')
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,html)
+// Both file:// entry points are fully self-contained. The path only sets
+// whether the inspector starts open, never a different editor or renderer.
+if(!local)fs.writeFileSync('docs/studio.html',html)
 console.log('Built',dest,pack.clips.length,'clips',Object.keys(payload.photos).length,'local images')

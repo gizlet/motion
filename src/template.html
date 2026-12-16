@@ -3,111 +3,143 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101218">
-<meta name="description" content="Motion Studio · 可视化编辑 3D 姿势、关键帧和游戏动作，导出可供 Rust 与 raylib 使用的动作包。">
-<title>Motion Studio · 动作编辑器</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161820'/%3E%3Cpath d='M3 24 12 6h11q10 0 3 11l-6 2 4 6h-7l-4-10h7l2-4h-7L9 24' fill='%2376f4cd'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#fbfaf6">
+<meta name="description" content="Motion · 在同一张画布上挑选动作、摆姿、记录关键帧，导出动画与方形插画。">
+<title>Motion · 动作工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23d74022' d='M0 34 9 5h7l4 15L32 5h7l-8 29h-8l4-14-10 12-4-13-5 15Z'/%3E%3C/svg%3E">
 <style>__CSS__</style>
 </head>
 <body>
 <div id="app">
-<header>
-  <a class="brand" title="返回动作馆" href="./index.html"><svg viewBox="0 0 40 38" fill="currentColor"><path d="M1 34 10 5h7l4 15L33 5h7l-8 29h-8l4-14-10 12-4-13-5 15Z"/></svg><h1>Motion <span>Studio</span></h1></a>
-  <nav><button id="work" aria-pressed="true"><i data-icon="cube"></i>动作编辑</button><button id="bank"><i data-icon="grid"></i>姿势图谱</button></nav>
-  <div class="actions">
-    <button id="guide" class="icon" title="操作指南" aria-label="操作指南"><i data-icon="help"></i></button>
-    <a class="icon" title="GitHub 仓库" aria-label="GitHub 仓库" href="https://github.com/gizlet/motion" target="_blank" rel="noreferrer"><i data-icon="github"></i></a>
-    <span class="divide"></span>
-    <button id="import" title="导入动作包" aria-label="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
-    <input hidden id="file" type="file" accept=".json,application/json">
-    <button id="mesh" title="导出当前角色与全部动作" aria-label="导出 3D 模型 GLB"><i data-icon="cube"></i>GLB</button>
-    <button class="primary" id="save" aria-label="导出动作包" title="导出动作包"><i data-icon="download"></i><span>导出动作包</span></button>
-  </div>
+<header id="top">
+ <div class="brand"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M1 34 10 5h7l4 15L33 5h7l-8 29h-8l4-14-10 12-4-13-5 15Z"/></svg>Motion</div>
+ <button id="work" hidden><i data-icon="back"></i>返回画布</button>
+ <div class="files workOnly">
+   <button id="create" title="以当前姿势新建动作" aria-label="新建动作"><i data-icon="plus"></i><span>新建</span></button>
+   <button id="import" title="导入 JSON 动作包" aria-label="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
+   <input hidden id="file" type="file" accept=".json,application/json">
+   <button id="bank" title="姿势图谱" aria-label="姿势图谱"><i data-icon="grid"></i><span>图谱</span></button>
+ </div>
+ <div class="spacer"></div>
+ <button id="guide" class="icon" title="帮助与快捷键" aria-label="使用说明"><i data-icon="help"></i></button>
+ <div class="actions workOnly">
+   <button id="square" title="1:1 方形出图" aria-label="1:1 方形出图"><i data-icon="square"></i><span>1:1</span></button>
+   <div class="exporter">
+    <button id="export" aria-expanded="false" aria-controls="exports"><i data-icon="download"></i><span>导出</span><i data-icon="down"></i></button>
+    <div class="popover" id="exports" hidden>
+     <button id="saveCurrent"><i data-icon="key"></i>当前动作 <small>JSON</small></button>
+     <button id="save" title="导出动作包"><i data-icon="stack"></i>全部动作 <small>JSON</small></button>
+     <button id="mesh"><i data-icon="cube"></i>角色与动作 <small>GLB</small></button>
+     <button id="print"><i data-icon="square"></i>方形图片 <small>PNG</small></button>
+    </div>
+   </div>
+   <button id="edit" class="primary" aria-controls="inspector" aria-pressed="false"><i data-icon="joint"></i><span>编辑姿势</span></button>
+ </div>
 </header>
 <main id="studio">
-  <aside class="listbar">
-    <div class="heading"><h2>动作库 <span class="badge" id="total"></span></h2><button id="create" class="icon" title="新建动作" aria-label="新建动作"><i data-icon="plus"></i></button></div>
-    <div class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索动作或 ID" aria-label="搜索动作或 ID"><kbd>/</kbd></div>
-    <div class="chips" id="categories"><button aria-pressed="true">全部</button><button>基础</button><button>格斗</button><button>定姿</button></div>
-    <div class="row" id="poseNav" hidden>
-      <select id="poseGroup" aria-label="定姿分类"></select>
-      <button class="icon" id="shuffle" title="随机定姿" aria-label="随机定姿"><i data-icon="shuffle"></i></button>
+ <div id="workspace">
+  <section id="scene" data-skin="ink" aria-label="三维舞台">
+   <canvas id="canvas" aria-label="拖动画布转动视角，点选关节摆姿"></canvas>
+   <div class="caption">
+    <div class="catalog"><span id="family"></span><span id="ordinal"></span></div>
+    <div class="headline"><h1 id="title"></h1><span class="seal" aria-hidden="true">動</span></div>
+    <div class="byline"><code id="clipcode"></code><button id="favorite" class="icon" aria-label="收藏动作" title="收藏动作" aria-pressed="false"><i data-icon="star"></i></button><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="编辑名称和动作 ID"><i data-icon="edit"></i></button></div>
+   </div>
+   <div class="stageTop">
+    <div id="camera" class="glass"><button>正面</button><button>斜侧</button><button>侧面</button><button class="icon" title="复位镜头" aria-label="复位镜头"><i data-icon="focus"></i></button></div>
+    <button id="expand" class="icon glass" title="专注模式 F" aria-label="专注模式"><i data-icon="expand"></i></button>
+   </div>
+   <div class="stageFoot">
+    <div class="costume">
+     <button id="skinToggle" class="glass" aria-controls="quickSkins" aria-expanded="false" title="切换形象 · 1–9"><i id="avatar"></i><span id="skinLabel">水墨</span><i data-icon="up"></i></button>
+     <div id="quickSkins" class="popover" hidden>
+       <div class="heading"><h2>角色形象</h2><span id="suitName"></span></div>
+       <div id="skins" role="group" aria-label="角色皮肤"></div>
+       <div id="finishes" hidden><span>机甲配色</span></div>
+     </div>
     </div>
-    <div id="items"></div>
-    <button id="duplicate"><i data-icon="copy"></i>复制当前动作</button>
-  </aside>
-  <div class="middle">
-    <section class="screen" id="scene" data-skin="ink">
-      <canvas id="canvas" aria-label="三维角色，拖动空白处旋转，拖动关节摆姿"></canvas>
-      <div class="upper">
-        <div class="stamp">
-          <div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div>
-          <small id="clipcode"></small>
-          <div id="anatomyTools" hidden>
-            <select id="region" aria-label="骨骼观察部位">
-              <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
-              <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
-            </select>
-            <button id="compare" aria-pressed="false" title="左侧男性，右侧女性，共用动作和镜头"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2" y="3" width="6" height="14" rx="1.5" fill="none"/><rect x="12" y="3" width="6" height="14" rx="1.5" fill="none"/></svg>并排</button>
-            <button id="joints" aria-pressed="false" title="叠加全身 21 个动作控制点"><i data-icon="joint"></i>控制点</button>
-          </div>
-        </div>
-        <div class="camera" id="camera"><button>正面</button><button>斜侧</button><button>侧面</button><button class="icon" title="复位镜头" aria-label="复位镜头"><i data-icon="focus"></i></button></div>
-      </div>
-      <div id="modelLabels" hidden>
-        <button data-sex="male" aria-label="选择左侧男性骨骼">男性</button>
-        <button data-sex="female" aria-label="选择右侧女性骨骼">女性</button>
-      </div>
-      <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
-      <div class="lower">
-        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–9"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
-        <div id="quickSkins" role="group" aria-label="快速换肤" hidden></div>
-        <div class="key"><em></em>左侧<i></i>右侧</div>
-        <span id="campos"></span>
-        <button id="expand" class="icon" title="专注模式 F" aria-label="专注模式"><i data-icon="expand"></i></button>
-      </div>
-      <p id="skinWarning" role="alert" hidden></p>
-      <p id="nogl" hidden>无法启动 3D 渲染。可在支持 WebGL 2 的浏览器打开，或切换到姿势图谱。</p>
-    </section>
-    <section class="timeline">
-      <div class="playbar">
-        <output id="counter"></output>
-        <div class="cluster">
-          <button id="first" aria-label="回到开头" title="回到开头"><i data-icon="start"></i></button>
-          <button id="backKey" aria-label="上一关键帧" title="上一关键帧"><i data-icon="back"></i></button>
-          <button class="primary" id="play" aria-label="播放或暂停" title="播放 / 暂停"><i data-icon="pause"></i></button>
-          <button id="nextKey" aria-label="下一关键帧" title="下一关键帧"><i data-icon="next"></i></button>
-          <button id="step" aria-label="下一帧" title="下一帧"><i data-icon="step"></i></button>
-        </div>
-        <div class="speed"><button id="loop" aria-label="循环" title="循环" aria-pressed="true"><i data-icon="loop"></i></button><select id="rate" aria-label="速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></div>
-      </div>
-      <div id="rail"><div id="ruler"></div><div id="dots"></div><input type="range" id="track" aria-label="动作时间" min="0" max="100000" value="0"><span id="playhead"></span></div>
-      <div class="ticks"><small id="keys"></small><small>60 FPS</small></div>
-    </section>
+    <div class="displayOptions glass">
+      <button id="ghost" title="动作残影" aria-pressed="false"><i data-icon="ghost"></i><span>残影</span></button>
+      <button id="grid" title="地面网格" aria-pressed="false"><i data-icon="surface"></i><span>网格</span></button>
+      <button id="joints" title="显示关节" aria-pressed="false"><i data-icon="skeleton"></i><span>关节</span></button>
+    </div>
+    <div id="anatomyTools" class="glass" hidden>
+      <select id="region" aria-label="骨骼观察部位">
+        <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
+        <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
+      </select>
+      <button id="compare" aria-pressed="false" title="同一姿势并排对比男女骨架"><i data-icon="split"></i>并排</button>
+    </div>
+    <div class="spacer"></div>
+    <span id="campos"></span>
+    <div class="zooms glass"><button class="icon" id="zout" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button><button id="zoom" title="缩放复位">100%</button><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button></div>
+   </div>
+   <div id="modelLabels" hidden>
+     <button data-sex="male" aria-label="选择左侧男性骨骼">男骨</button>
+     <button data-sex="female" aria-label="选择右侧女性骨骼">女骨</button>
+   </div>
+   <p id="skinWarning" role="alert" hidden></p>
+   <p id="nogl" hidden>当前浏览器无法启动三维视图。</p>
+  </section>
+ </div>
+ <section class="timeline" aria-label="时间轴">
+   <div class="transport">
+     <button id="first" title="回到开头" aria-label="回到开头"><i data-icon="start"></i></button>
+     <button id="prev" aria-label="上一帧" title="上一帧 ←"><i data-icon="back"></i></button>
+     <button id="play" aria-label="播放" title="播放 / 暂停 · 空格"><i data-icon="play"></i></button>
+     <button id="step" aria-label="下一帧" title="下一帧 →"><i data-icon="next"></i></button>
+     <button id="loop" title="循环" aria-label="循环" aria-pressed="true"><i data-icon="loop"></i></button>
+   </div>
+   <output id="counter"></output>
+   <div id="rail">
+     <div id="ruler"></div>
+     <div id="dots"></div>
+     <input type="range" id="track" aria-label="动作时间" min="0" max="100000" value="0">
+     <span id="playhead"></span>
+   </div>
+   <select id="rate" aria-label="播放速度" title="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select>
+   <div class="keynav">
+     <button id="backKey" title="上一关键帧" aria-label="上一关键帧"><i data-icon="back"></i></button>
+     <small id="keys"></small>
+     <button id="nextKey" title="下一关键帧" aria-label="下一关键帧"><i data-icon="next"></i></button>
+   </div>
+ </section>
+ <aside id="inspector" hidden aria-label="姿势编辑">
+  <div class="heading"><h2><i data-icon="joint"></i>关节调整</h2>
+   <span id="dirty" hidden>待记录</span><span class="spacer"></span>
+   <button class="icon" id="undo" title="撤销 · ⌘ / Ctrl Z" aria-label="撤销"><i data-icon="undo"></i></button>
+   <button class="icon" id="redo" title="重做 · ⌘ / Ctrl Shift Z" aria-label="重做"><i data-icon="redo"></i></button>
+   <button class="icon" id="dismiss" title="收起编辑工具" aria-label="收起编辑工具"><i data-icon="close"></i></button>
   </div>
-  <aside class="options">
-    <section class="inspector stylePanel">
-      <div class="heading"><h2><i data-icon="palette"></i>角色皮肤</h2><span class="meta" id="suitName">水墨</span></div>
-      <div id="skins" role="group" aria-label="角色皮肤"></div>
-      <div id="finishes" hidden><span>机甲配色</span></div>
-    </section>
-    <section class="inspector">
-      <div class="heading"><h2><i data-icon="joint"></i>关节控制</h2><span class="meta">21 关节</span></div>
-      <select id="joint" aria-label="关节"></select>
-      <div id="coords"></div>
-      <div class="row"><button id="flip"><i data-icon="mirror"></i>镜像</button><button id="undo"><i data-icon="undo"></i>撤销</button></div>
-    </section>
-    <section class="inspector">
-      <div class="heading"><h2><i data-icon="settings"></i>预览设置</h2></div>
-      <div class="toggles"><button id="grid" aria-pressed="true">地面网格</button><button id="ghost" aria-pressed="false">动作残影</button><button id="lock" aria-pressed="true">脚踝锁定</button></div>
-    </section>
-    <section class="inspector frames">
-      <div class="heading"><h2><i data-icon="key"></i>关键帧</h2><button id="reset" title="还原整个动作"><i data-icon="restore"></i>还原</button></div>
-      <label class="form">动作时长 <span><input id="duration" aria-label="动作秒数" type="number" min=".1" max="600" step=".01">s</span></label>
-      <div class="row"><button id="record" class="primary" title="记录当前帧 K"><i data-icon="addKey"></i>记录当前帧</button><button id="remove" class="icon" aria-label="删除当前帧" title="删除当前帧"><i data-icon="delete"></i></button></div>
-    </section>
-  </aside>
+  <div class="adjust">
+    <select id="joint" aria-label="选择关节"></select>
+    <div id="coords"></div>
+    <div class="switches"><button id="flip" title="镜像当前姿势"><i data-icon="mirror"></i>镜像</button><button id="lock" aria-pressed="true"><i data-icon="anchor"></i>锁脚</button></div>
+  </div>
+  <div class="keyedit">
+   <label>时长 <span><input id="duration" aria-label="动作秒数" type="number" min=".1" max="600" step=".01">s</span></label>
+   <div class="keyactions"><button id="record" class="primary" title="记录当前帧 K"><i data-icon="addKey"></i>记录当前帧</button><button id="remove" class="icon" aria-label="删除当前帧" title="删除当前帧"><i data-icon="delete"></i></button></div>
+  </div>
+  <div class="aux"><button title="复制动作" aria-label="复制动作" id="duplicate"><i data-icon="copy"></i>复制动作</button><button title="还原动作" aria-label="还原动作" id="reset"><i data-icon="restore"></i>还原动作</button></div>
+ </aside>
+ <section id="shelf">
+  <div class="shelfTop">
+   <h2>动作库</h2>
+   <div id="categories"><button data-tab="all">全部</button><button data-tab="base">基础</button><button data-tab="fight">格斗</button><button data-tab="pose">定姿</button><button data-tab="saved"><i data-icon="star"></i>收藏</button></div>
+   <span id="total"></span>
+   <div id="poseNav" hidden><select id="poseGroup" aria-label="定姿分类"></select><button class="icon" id="shuffle" title="随机定姿" aria-label="随机定姿"><i data-icon="shuffle"></i></button></div>
+   <span class="spacer"></span>
+   <div class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索动作或 ID" aria-label="搜索动作或 ID"><kbd>/</kbd></div>
+   <button id="backward" class="icon" aria-label="上一组"><i data-icon="back"></i></button><button id="forward" class="icon" aria-label="下一组"><i data-icon="next"></i></button>
+  </div>
+  <div id="items"></div><div id="empty" hidden><span></span><button>返回基础</button></div>
+ </section>
 </main>
+<dialog id="squareSheet">
+ <div class="heading"><h2>方形取景</h2><button class="icon" id="closeShot" aria-label="关闭方形预览"><i data-icon="close"></i></button></div>
+ <canvas width="1080" height="1080" id="picture"></canvas>
+ <div class="heading"><code>1080 × 1080</code><button class="primary" id="savePng"><i data-icon="download"></i>保存 PNG</button></div>
+</dialog>
 <main id="atlas" hidden>
   <aside class="listbar">
     <div class="heading"><h2>姿势图谱</h2><small id="count"></small></div>
@@ -139,28 +171,28 @@
   </aside>
 </main>
 <footer>
-  <span id="message" role="status"></span><span class="local"><em></em>本地编辑</span>
+  <span id="message" role="status"></span>
 </footer>
 </div>
 <dialog id="help">
   <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
   <h3>切换画风</h3>
-  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 男骨、9 女骨。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
+  <p>点画布左下角的角色名称，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 男骨、9 女骨。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
   <p>机甲、G1、Tesla 和骨骼白模需要 WebGL 2。机甲有夜隼、极地白、曜石黑、落日橙四种配色。G1 和 Tesla 分别参考宇树 G1、特斯拉 Optimus Gen 2 的外观，均为独立创作的非官方习作，与品牌方无隶属或代言关系。</p>
   <h3>观察骨骼</h3>
   <p>按 8 选择男骨，按 9 选择女骨。点「并排」在相同身高、姿势和镜头下对比两种绘画参考体型。左侧为男性，右侧为女性。点一侧即可选择并编辑，两侧动作同步。GLB 导出所选体型，动作包保留原骨架。</p>
-  <p>在画面左上方切换全身与局部，拖动空白处观察不同角度。点「控制点」可查看动作骨架。骨骼白模用于绘画参考，共用 21 个控制点，脊柱分段弯曲，指骨与趾骨随手脚整体移动。局部视角、控制点和灯光只用于预览。</p>
+  <p>在画布下方切换全身与局部，拖动空白处观察不同角度。点「关节」可查看动作骨架。骨骼白模用于绘画参考，共用 21 个控制点，脊柱分段弯曲，指骨与趾骨随手脚整体移动。局部视角、控制点和灯光只用于预览。</p>
   <h3>定姿库</h3>
   <p>点「定姿」按类型浏览，用上下方向键依次查看，或点交叉箭头在当前分类中随机选姿势。可按名称或编号搜索。点「姿势图谱」导入本地图谱后，识别出的定姿会加入动作库。同组镜头只算一个姿势，双人分别列出 A 和 B。</p>
   <p>标为「推算」的姿势由二维关节估算。遮挡、景深和双人分配可能需要校正，半身图没有拍到的腿会用默认姿势补足。可用「复制当前动作」另存修改。</p>
   <h3>调整姿势</h3>
-  <p>拖动画面旋转镜头，滚轮缩放。点击或拖动关节，或在右侧选择关节调整坐标。手腕和脚踝会带动肘、膝弯曲，拖动骨盆可移动全身。脚踝锁定只作用于有足部目标的帧。</p>
+  <p>拖动画面旋转镜头，滚轮或双指缩放。点「编辑姿势」或双击人物关节，直接拖动控制点或用坐标滑块调整。收起工具不会丢失未记录的姿势。手腕和脚踝会带动肘、膝弯曲，拖动骨盆可移动全身。脚踝锁定只作用于有足部目标的帧。</p>
   <h3>制作动作</h3>
-  <p>点动作库旁的加号创建动作，在新时间点摆好姿势，按 K 记录。点击时间轴菱形可定位关键帧。修改会在切换时间、动作或导出时写入。按 Ctrl / ⌘ + Z 撤销，按 F 切换专注模式。刷新前请导出动作包。</p>
+  <p>点顶栏加号新建动作，在新时间点摆好姿势，按 K 记录。点击时间轴菱形可定位关键帧。修改会在切换时间、动作或导出时写入。按 Ctrl / ⌘ + Z 撤销，加 Shift 重做，按 F 切换专注模式。刷新前请导出动作包。</p>
   <h3>姿势图谱</h3>
   <p>内置图谱由示例动作生成，支持五个机位。可用「载入本地图谱」打开二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
   <h3>使用动作包</h3>
-  <p>导入会替换动作库。「导出动作包」保存可编辑的 JSON。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留对应外形和配色。水墨飞白、光晕、动态飘带、机甲尾流和场景只在网页中显示，骨架模式导出白色机甲。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
+  <p>导入会替换动作库。点「导出」可保存当前动作、全部动作、GLB 或方图。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留对应外形和配色。水墨飞白、光晕、动态飘带、机甲尾流和场景只在网页中显示，骨架模式导出白色机甲。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
   <p><a href="https://github.com/gizlet/motion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
 </dialog>
 <dialog id="naming">

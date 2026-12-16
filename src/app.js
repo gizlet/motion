@@ -1,7 +1,7 @@
-import {Stage} from './stage.js'
-import {rig,legs,clamp,unit,mul,add,sub,reach,validate,mirror,poseAt,blend,sample,solve,fromPoints} from './motion.js'
+import {filmstrip,bucket,heroTime} from './filmstrip.js'
+import {Stage} from './stage-art.js'
+import {rig,legs,clamp,unit,mul,add,sub,reach,validate,mirror,poseAt,sample,solve,fromPoints} from './motion.js'
 import {poseBank} from './pose-bank.js'
-import {poseFilter} from './pose-filter.js'
 import {initAtlas} from './atlas.js'
 import {icons,icon} from './icons.js'
 import {encodeGlb} from './glb.js'
@@ -26,14 +26,17 @@ function tip(s){
  msgId=setTimeout(()=>{$('message').className='';$('message').textContent=hint},4500)
 }
 let clips=validate(deep(pack)).clips,sourceRig=pack.rig,rigData=sourceRig,clip=clips.find(c=>c.id==='run')??clips[0]
-let time=.065,playing=true,select=0,speed=1,ghost=false,lock=true,stage=null,drag=null,pose,edited=false
-let picked=false
-let history=[],fade=null,fadeAt=0,mode='work',motionId=0,category=0
+let time=heroTime(clip),playing=false,select=0,speed=1,ghost=false,lock=true,stage=null,drag=null,pose,edited=false
+let picked=false,editing=false,overlay=false
+let future=[]
+const futures=new WeakMap()
+
+let history=[],mode='work',motionId=0
 const histories=new WeakMap()
 const baseline=new WeakMap()
 function indexClips(){
   for(const c of clips){histories.set(c,[]);baseline.set(c,deep(c))}
-  history=histories.get(clip)
+  history=histories.get(clip);future=futures.get(clip)??[];futures.set(clip,future)
 }
 indexClips()
 // Add the library once, independently from the five camera projections in
@@ -63,100 +66,14 @@ const download=(name,data)=>{
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([model?data:JSON.stringify(data)],{type:model?'model/gltf-binary':'application/json'}))
  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
-function svg(points){
- const pts=points.filter(Boolean)
- if(pts.length<2)return ''
- const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),min=Math.min(...xs),left=Math.min(...ys)
- const k=Math.max(1,Math.max(...xs)-min,Math.max(...ys)-left)*1.26
- const dx=(Math.max(...xs)+min-k)/2,dy=(Math.max(...ys)+left-k)/2
- let inner=''
- points.forEach((p,i)=>{
-   const a=points[rig.parents[i]]
-   if(!a||!p)return
-   const color=i<5?'#d8e2da':i<9||i>12&&i<17?'#75e9c0':'#ff9269'
-   inner+='<path d="M'+a.join(' ')+' L'+p.join(' ')+'" stroke="'+color+'"/>'
- })
- if(points[4])inner+='<circle cx="'+points[4][0]+'" cy="'+points[4][1]+'" r="'+k*.061+'" fill="#e4eadd"/>'
- return '<svg aria-hidden="true" viewBox="'+[dx,dy,k,k].join(' ')+'" stroke-width="'+k*.034+'" stroke-linecap="round">'+inner+'</svg>'
-}
-function miniature(c){
- const phases={jump:.5,burst:.48,ko:.88,sweep:.49,kick:.5,jab:.46,cross:.47,upper:.48,run:.16,squat:.46}
- const p=sample(c,c.duration*(phases[c.id.split('/').at(-1)]??.36),rigData)
- const sideways=c.speed||c.id.startsWith('fight/')
- return svg(p.map(([x,y,z])=>[100*(x*(sideways?.49:.94)+z*(sideways?.89:.28)),-100*y]))
-}
-const buckets=['','基础','格斗','定姿']
-function bucket(c){return c.frames.length===1?3:c.id.startsWith('fight/')?2:1}
-const filterPoses=poseFilter($('poseGroup'),()=>filter(3))
-const miniatures=new WeakMap()
-let visibleClips=[]
-function list(focus=false){
- const node=$('items'),scroll=node.scrollTop,sx=node.scrollLeft
- const search=$('search').value.trim().toLowerCase()
- const accepts=filterPoses(clips,category===3)
- const matches=clips.filter(c=>(!category||bucket(c)===category)&&accepts(c)&&(c.name+' '+c.id).toLowerCase().includes(search))
- visibleClips=matches
- $('shuffle').disabled=!matches.length||(matches.length===1&&matches[0]===clip)
- node.classList.toggle('poseTiles',category===3)
- node.replaceChildren()
- if(!matches.length)node.textContent='没有匹配的动作'
- for(const k of [1,2,3]){
-  const group=matches.filter(c=>bucket(c)===k)
-  if(!group.length)continue
-  if(k!==1&&!category){
-   const h=document.createElement('h3');h.textContent=buckets[k]+'　'+group.length;node.append(h)
-  }
-  for(const c of group){
-   const b=btn(node,'',()=>openClip(c))
-   if(!miniatures.has(c))miniatures.set(c,miniature(c))
-   b.innerHTML=miniatures.get(c)+'<span></span><small></small>'
-   const title=b.querySelector('span')
-   title.textContent=c.name
-   const id=document.createElement('small');id.textContent=c.id;title.append(id)
-   b.querySelector(':scope>small').textContent=c.frames.length===1?(c.id.startsWith('atlas/')?'推算':'姿势'):+c.duration.toFixed(2)+'s'
-   b.dataset.clip=c.id;b.title=c.name+' · '+c.id
-   on(b,c===clip)
-  }
- }
- $('total').textContent=String(category||search?matches.length:clips.length)
- node.scrollTop=scroll;node.scrollLeft=sx
- if(focus){
-  const active=node.querySelector('[aria-pressed=true]')
-  if(active){
-    const horizontal=node.scrollWidth>node.clientWidth
-    if(horizontal)node.scrollLeft=active.offsetLeft-(node.clientWidth-active.offsetWidth)/2
-    else node.scrollTop=active.offsetTop-(node.clientHeight-active.offsetHeight)/2
-  }
- }
-}
-function visitPose(i){
- if(!visibleClips.length)return
- openClip(visibleClips[i])
- const shelf=$('items'),b=shelf.querySelector('[aria-pressed=true]')
- if(!b)return
- const box=shelf.getBoundingClientRect(),r=b.getBoundingClientRect()
- if(r.top<box.top||r.bottom>box.bottom)shelf.scrollTop+=(r.top+r.bottom-box.top-box.bottom)/2
- if(r.left<box.left||r.right>box.right)shelf.scrollLeft+=(r.left+r.right-box.left-box.right)/2
-}
-hit('shuffle',()=>{
- const current=visibleClips.indexOf(clip),range=visibleClips.length-(current>=0?1:0)
- const i=Math.floor(Math.random()*range)
- visitPose(current>=0&&i>=current?i+1:i)
-})
-function filter(k){
- if(k!==category)$('poseGroup').value=''
- category=k;Array.from($('categories').children).forEach((b,i)=>on(b,i===k))
- $('items').scrollTop=0;$('items').scrollLeft=0
- list()
-}
-Array.from($('categories').children).forEach((b,i)=>b.onclick=()=>filter(i))
-$('search').oninput=()=>list()
-function reveal(){
- $('search').value=''
- filter(0);list(true)
-}
+const shelf=filmstrip({all:()=>clips,current:()=>clip,rig:()=>rigData,choose:openClip})
+const list=focus=>shelf.refresh(focus)
+const filter=k=>shelf.filter(k)
+function reveal(){shelf.filter(bucket(clip),true)}
 function indicators(){
  $('clipcode').textContent=clip.id+(clip.id.startsWith('atlas/')?' · 推算':'')
+ shelf.highlight()
+ $('clipcode').title=clip.id
  $('title').textContent=clip.name
  $('duration').value=clip.duration
  $('keys').textContent=clip.frames.length+' 个关键帧'
@@ -170,32 +87,26 @@ function indicators(){
  for(const f of clip.frames){
   const d=document.createElement('i');d.style.left=100*f.time/clip.duration+'%';$('dots').append(d)
  }
+ $('play').disabled=clip.frames.length===1&&!edited
+ $('ghost').disabled=clip.frames.length===1
  on($('loop'),clip.loop)
  $('undo').disabled=!history.length
  $('remove').disabled=clip.frames.length<2
 }
 function pause(v){
- if(v)fade=null
+ $('play').setAttribute('aria-label',v?'播放':'暂停')
  playing=!v;$('play').innerHTML=icon(playing?'pause':'play')
 }
 function openClip(c){
  if(edited)record()
- const prev=pose?fromPoints(pose,0,{},rigData):null
- clip=c;history=histories.get(c);time=0;edited=false;select=0;picked=false
- $('joint').value='0'
- stage?.fit(c)
- fade=prev;fadeAt=performance.now()
- pause(c.frames.length===1)
- const row=Array.from($('items').children).find(b=>b.dataset.clip===c.id)
- if(row){
-   const prev=$('items').querySelector('[aria-pressed=true]')
-   if(prev)on(prev,false)
-   on(row,true)
-   $('shuffle').disabled=visibleClips.length<=1
- }else list()
- indicators()
- if(playing===false)fade=null
- refresh()
+ const run=playing&&c.frames.length>1
+ clip=c;history=histories.get(clip);future=futures.get(c)??[];futures.set(c,future)
+ time=run?0:heroTime(c)
+ edited=false;select=0
+ $('joint').value='0';picked=editing
+ stage?.fit(c,sourceRig)
+ pause(!run)
+ indicators();shelf.highlight(true);refresh()
 }
 function keyAt(t){
  let nearest=-1,best=.0005
@@ -203,36 +114,38 @@ function keyAt(t){
  return nearest
 }
 function snapshot(){
+ future.length=0
  history.push({clip:deep(clip),time})
  if(history.length>24)history.shift()
  $('undo').disabled=false
 }
 function replace(c){
- const i=clips.indexOf(clip)
- baseline.set(c,baseline.get(clip));histories.set(c,history);clips[i]=c;clip=c
- time=Math.min(time,clip.duration);pause(true);edited=false;fade=null
- list();indicators();refresh()
+ const i=clips.indexOf(clip),oldGroup=bucket(clip)
+ shelf.rename(clip.id,c.id);baseline.set(c,baseline.get(clip));histories.set(c,history);futures.set(c,future);clips[i]=c;clip=c
+ time=Math.min(time,clip.duration);pause(true);edited=false
+ if(oldGroup!==bucket(c)&&shelf.group===oldGroup)reveal();else list()
+ indicators();refresh()
 }
 function seek(t){
  if(edited)record()
- pause(true);edited=false;fade=null;time=clamp(t,0,clip.duration);refresh()
+ pause(true);edited=false;time=clamp(t,0,clip.duration);refresh()
 }
 function updateCoordinates(){
  const q=pose[select]
  for(const [i,range] of Array.from($('coords').querySelectorAll('input')).entries()){
   range.disabled=!q
   range.value=q?q[i]:0
+  range.style.setProperty('--fill',100*(+range.value - +range.min)/(range.max-range.min)+'%')
   range.nextSibling.textContent=q?q[i].toFixed(3):'—'
  }
 }
 function refresh(){
- const f=poseAt(clip,time,false)
- if(!edited){
-  const fac=clamp((performance.now()-fadeAt)/185,0,1)
-  pose=solve(fade?blend(fade,f,fac*fac*(3-2*fac)):f,rigData,lock)
-  if(fac>=1)fade=null
- }
+ if(!edited)pose=solve(poseAt(clip,time,false),rigData,lock)
  $('counter').innerHTML=time.toFixed(2)+' <span>/ '+clip.duration.toFixed(2)+' s</span>'
+ $('dirty').hidden=!edited
+ $('play').disabled=clip.frames.length===1&&(!edited||time<.0005)
+ $('redo').disabled=edited||!future.length
+ $('rail').style.setProperty('--at',(100*time/clip.duration)+'%')
  $('track').value=100000*time/clip.duration
  $('playhead').style.left=(100*time/clip.duration)+'%'
  const active=keyAt(time)
@@ -242,7 +155,7 @@ function refresh(){
  if(stage){
   $('campos').textContent=Math.round(stage.axis)+'°  /  '+Math.round(stage.tilt)+'°'
   const trails=ghost&&clip.frames.length>1?[.08,.16].map(d=>[sample(clip,time-d,rigData,lock),-d*(clip.speed||0)]):[]
-  stage.draw(pose,trails,playing||!picked?-1:select,(clip.speed||0)*time,time/clip.duration*Math.PI*2,Math.min(3,Math.abs(clip.speed||0)))
+  stage.draw(pose,trails,playing||!picked||!(editing||overlay)?-1:select,(clip.speed||0)*time,time/clip.duration*Math.PI*2,Math.min(3,Math.abs(clip.speed||0)))
   $('zoom').textContent=Math.round(stage.zoom*100)+'%'
   const a=Math.round(Math.abs(stage.axis)%360)
   Array.from($('camera').children).forEach((b,i)=>on(b,!![a===0||a===360,a===45||a===315,a===90||a===270][i]))
@@ -250,10 +163,11 @@ function refresh(){
  updateCoordinates()
 }
 function newClip(f,name='自定义动作'){
+ if(edited)record()
  let id
  do{id='custom-'+String(++motionId).padStart(2,'0')}while(clips.some(c=>c.id===id))
  const c={id,name:name+' '+motionId,duration:2,loop:false,frames:[{...f,time:0}]}
- clips.push(c);baseline.set(c,deep(c));histories.set(c,[]);openClip(c);reveal()
+ clips.push(c);baseline.set(c,deep(c));histories.set(c,[]);openClip(c);reveal();setEditing(true)
  tip('第一帧已保存。移动时间轴，摆好下一个姿势，再记录当前帧。')
 }
 function record(){
@@ -269,16 +183,18 @@ function record(){
  const i=keyAt(time)
  if(i>=0){k.time=clip.frames[i].time;clip.frames[i]=k}
  else clip.frames.push(k)
- miniatures.delete(clip)
+ shelf.invalidate(clip)
  clip.frames.sort((a,b)=>a.time-b.time)
- time=k.time;pause(true);edited=false;fade=null;list();indicators();refresh()
+ time=k.time;pause(true);edited=false
+ if(shelf.group===3&&bucket(clip)!==3)reveal();else list()
+ indicators();refresh()
  tip(i>=0?'已更新当前关键帧':'已加入关键帧')
 }
 function setJoint(i){
- pause(true);fade=null;select=i;picked=true;$('joint').value=String(i);refresh()
+ pause(true);select=i;picked=true;$('joint').value=String(i);refresh()
 }
 function setPoint(p,i,target){
- pause(true);fade=null
+ pause(true)
  if(i===0){
   const delta=sub(target,p[0])
   p=p.map(q=>add(q,delta))
@@ -327,34 +243,86 @@ $('region').onchange=()=>{
  }
  picked=false;refresh()
 }
+// Editing is a tool overlay on the live pose. No clip reload, commit or
+// camera reset takes place when the panel opens or closes.
+function setEditing(open){
+ editing=open
+ $('inspector').hidden=!open
+ document.body.classList.toggle('editing',open)
+ $('edit').innerHTML=icon(open?'check':'joint')+'<span>'+(open?'收起编辑':'编辑姿势')+'</span>'
+ $('edit').setAttribute('aria-label',open?'收起编辑':'编辑姿势')
+ on($('edit'),open)
+ if(stage)stage.showJoints=open||overlay
+ on($('joints'),open||overlay)
+ if(open){pause(true);picked=true}
+ else $('canvas').classList.remove('canGrab')
+ if(open&&document.body.classList.contains('focus'))focusStage()
+ refresh()
+}
+hit('edit',()=>setEditing(!editing))
+hit('dismiss',()=>setEditing(false))
 hit('joints',()=>{
  if(!stage)return
- stage.showJoints=!stage.showJoints
- on($('joints'),stage.showJoints)
- refresh()
+ if(editing){overlay=false;setEditing(false);return}
+ overlay=!overlay;stage.showJoints=overlay;on($('joints'),overlay);refresh()
 })
 const rotate=(x,y)=>{if(!stage)return;stage.axis=x;stage.tilt=y;refresh()}
 Array.from($('camera').children).forEach((b,i)=>b.onclick=()=>{
- if(i===3){stage?.fit(clip);refresh()}else rotate([0,-45,-90][i],[0,12,0][i])
+ if(i===3){stage?.fit(clip,sourceRig);refresh()}else rotate([0,-45,-90][i],[0,12,0][i])
 })
+const touches=new Map()
+let pinch=null
+function separation(){
+ const [a,b]=touches.values()
+ return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+}
+$('canvas').ondblclick=e=>{
+ if(!stage||editing||playing)return
+ if(stage.divided)chooseProfile(e.offsetX<stage.w/2?'male':'female')
+ const index=stage.pick(pose,e.offsetX,e.offsetY)
+ if(index<0)return
+ setEditing(true);setJoint(index)
+}
 $('canvas').onpointerdown=e=>{
  if(!stage)return
+ if(e.pointerType==='touch'){
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  $('canvas').setPointerCapture(e.pointerId)
+  if(touches.size>=2){
+    drag=null;pinch={initial:separation(),zoom:stage.zoom};return
+  }
+ }
  const {offsetX:x,offsetY:y}=e
  if(e.button!==0||drag)return
  if(stage.divided)chooseProfile(x<stage.w/2?'male':'female')
- const i=stage.pick(pose,x,y)
+ const i=editing||overlay?stage.pick(pose,x,y):-1
+ if(i>=0&&!editing)setEditing(true)
  const [u,w]=i>=0?stage.screen(pose[i]):[x,y]
  drag={x,y,axis:stage.axis,angle:stage.tilt,i,start:deep(pose),pointer:e.pointerId,dx:u-x,dy:w-y}
- if(i>=0){pause(true);fade=null;setJoint(i)}
+ if(i>=0)setJoint(i)
  $('canvas').setPointerCapture(e.pointerId)
 }
 $('canvas').onpointermove=e=>{
- if(!stage||!drag||drag.pointer!==e.pointerId)return
+ if(!stage)return
+ if(touches.has(e.pointerId)){
+   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+   if(pinch&&touches.size===2){
+      stage.zoom=clamp(pinch.zoom*separation()/pinch.initial,.45,2.75)
+      refresh();return
+   }
+ }
+ if(!drag){
+   $('canvas').classList.toggle('canGrab',(editing||overlay)&&stage.pick(pose,e.offsetX,e.offsetY)>=0)
+   return
+ }
+ if(drag.pointer!==e.pointerId)return
  const {x,y,axis,angle,i,start}=drag
  if(i>=0)setPoint(deep(start),i,stage.unproject(start[i],e.offsetX+drag.dx,e.offsetY+drag.dy))
  else rotate(((axis+(x-e.offsetX)*.48+540)%360)-180,clamp(angle+(e.offsetY-y)*.27,-45,78))
 }
 $('canvas').onlostpointercapture=$('canvas').onpointerup=$('canvas').onpointercancel=e=>{
+ touches.delete(e.pointerId)
+ if(touches.size<2)pinch=null
  if(drag?.pointer!==e.pointerId)return
  if(drag?.i>=0&&edited)tip('摆姿已变化。点「记录当前帧」写入动作。')
  drag=null
@@ -364,11 +332,13 @@ $('canvas').addEventListener('wheel',e=>{
 },{passive:false})
 hit('play',()=>{
  if(edited)record()
+ if(clip.frames.length===1)return
  if(!playing&&time>=clip.duration)time=0
  pause(playing)
 })
 hit('first',()=>seek(0))
 hit('step',()=>seek(time+1/60))
+hit('prev',()=>seek(time-1/60))
 hit('loop',()=>{if(edited)record();snapshot();clip.loop=!clip.loop;on($('loop'),clip.loop)})
 hit('grid',()=>{if(stage){stage.grid.visible=!stage.grid.visible;on($('grid'),stage.grid.visible);refresh()}})
 hit('ghost',()=>{ghost=!ghost;on($('ghost'),ghost);refresh()})
@@ -379,9 +349,19 @@ hit('remove',()=>{
  if(edited)record()
  const i=keyAt(time)
  if(i<1)return tip('请先定位到要删除的关键帧。起始帧必须保留。')
- snapshot();clip.frames.splice(i,1);seek(time);indicators();list()
+ snapshot();clip.frames.splice(i,1);shelf.invalidate(clip);seek(time);indicators();list()
 })
-hit('undo',()=>{if(edited){seekWithoutEdit();return}if(history.length){const h=history.at(-1);if(clips.some(c=>c!==clip&&c.id===h.clip.id))return tip('旧 ID 已被占用，请先重命名冲突的动作。');history.pop();time=h.time;replace(h.clip)}})
+function travel(redo){
+ if(edited){if(!redo)seekWithoutEdit();return}
+ const from=redo?future:history,to=redo?history:future
+ if(!from.length)return
+ const h=from.at(-1)
+ if(clips.some(c=>c!==clip&&c.id===h.clip.id))return tip('此 ID 已被占用，请先重命名冲突的动作。')
+ from.pop();to.push({clip:deep(clip),time})
+ time=h.time;replace(h.clip)
+}
+hit('undo',()=>travel(false))
+hit('redo',()=>travel(true))
 function seekWithoutEdit(){edited=false;seek(time)}
 hit('reset',()=>{if(clips.some(c=>c!==clip&&c.id===baseline.get(clip).id))return tip('初始 ID 已被占用，请先重命名冲突的动作。');if(edited)record();snapshot();replace(deep(baseline.get(clip)))})
 hit('create',()=>newClip(fromPoints(pose,0,{},rigData)))
@@ -405,6 +385,33 @@ $('duration').onchange=e=>{
  const old=clip.duration;clip.frames.forEach(k=>k.time=k.time===old?d:d*k.time/old)
  clip.duration=d;time=time*d/old;indicators();list();refresh()
 }
+function setExport(show){
+ $('exports').hidden=!show;$('export').setAttribute('aria-expanded',String(show))
+}
+hit('export',()=>setExport($('exports').hidden))
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.exporter'))setExport(false)})
+$('exports').addEventListener('click',()=>setExport(false))
+hit('saveCurrent',()=>{
+ if(edited)record()
+ download('motion-'+clip.id.replaceAll('/','-')+'.json',validate({version:1,rig:sourceRig,clips:[clip]}))
+})
+function frameShot(){
+ if(!stage)return
+ pause(true)
+ try{
+   stage.drawSquare($('picture'),pose,time/clip.duration*Math.PI*2,Math.min(3,Math.abs(clip.speed||0)))
+   $('squareSheet').showModal()
+ }catch(error){console.error(error);tip('无法生成方图，请重试。')}
+ finally{refresh()}
+}
+hit('print',frameShot);hit('square',frameShot)
+hit('closeShot',()=>$('squareSheet').close())
+hit('savePng',()=>$('picture').toBlob(file=>{
+ if(!file)return tip('无法生成 PNG。')
+ const url=URL.createObjectURL(file),a=document.createElement('a')
+ a.href=url;a.download='motion-'+clip.id.replaceAll('/','-')+'.png';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),2000)
+}))
 hit('save',()=>{
  if(edited)record()
  download('motions.json',validate({version:1,rig:sourceRig,clips}))
@@ -433,7 +440,7 @@ $('file').onchange=async e=>{
   openClip(clips[0]);tab('work');tip('已载入 '+clips.length+' 段动作。')
  }catch{tip('加载失败。请选择有效的 Figure Motion 1 JSON 动作包。')}
 }
-hit('guide',()=>$('help').showModal());hit('close',()=>$('help').close())
+hit('guide',()=>{$('help').showModal()});hit('close',()=>$('help').close())
 hit('duplicate',()=>{
  if(edited)record()
  const c=deep(clip)
@@ -453,7 +460,7 @@ $('nameForm').onsubmit=e=>{
  const id=$('clipId').value.trim(),name=$('displayName').value.trim()
  if(!/^[A-Za-z0-9_./-]+$/.test(id)||!name||clips.some(c=>c!==clip&&c.id===id)){ $('nameError').textContent='名称不能为空，动作 ID 不能与其他动作重复。';return }
  if(edited)record()
- snapshot();clip.id=id;clip.name=name;reveal();indicators();$('naming').close()
+ snapshot();shelf.rename(clip.id,id);clip.id=id;clip.name=name;reveal();indicators();$('naming').close()
 }
 const portraits={
  ink:'<path d="M34 50Q32 36 40 29" stroke="#17191c" stroke-width="7"/><circle cx="36" cy="20" r="13.5" fill="#17191c"/><path d="M49 16Q33 20 23 18L9 12 1 16Q6 10 11 10L24 15 48 13Z" fill="#d83722"/><path d="M25 17Q13 24 2 19Q12 26 26 20Z" fill="#ba2d22"/><path d="M39 22l8-3-2 3Z" fill="white"/>',
@@ -523,7 +530,9 @@ function chooseSkin(key,finish=finishIndex,remember=true,sex=profile,dual=compar
  $('mesh').title=skeleton?'导出'+sexLabel+'骨骼及全部动作':'导出当前角色与全部动作'
  $('suitName').textContent=skeleton?sexLabel+'骨骼':key==='robot'?finishes[finish].name:info[2]
  $('skinLabel').textContent=key==='robot'?finishes[finish].name:info[1]
- for(const group of [$('skins'),$('quickSkins')]){
+ $('avatar').innerHTML='<svg viewBox="0 0 60 44" aria-hidden="true">'+portraits[nextModel]+'</svg>'
+ $('avatar').dataset.skin=nextModel
+ for(const group of [$('skins')]){
    for(const b of group.children)on(b,b.dataset.skin===nextModel)
  }
  $('finishes').hidden=key!=='robot'
@@ -565,12 +574,9 @@ function dismissSkins(e){
 document.addEventListener('pointerdown',dismissSkins)
 document.addEventListener('focusin',dismissSkins)
 for(const [i,[key,label,title]] of skins.entries()){
- const b=btn($('skins'),'',()=>selectCard(key))
+ const b=btn($('skins'),'',()=>{selectCard(key);if(key!=='robot')toggleSkins(false)})
  b.dataset.skin=key;b.setAttribute('aria-label',label);b.setAttribute('aria-keyshortcuts',String(i+1));b.title=title+' · '+(i+1)
  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 60 44" stroke="none">'+portraits[key]+'</svg><span>'+label+'</span>'
- const quick=b.cloneNode(true)
- quick.onclick=()=>{selectCard(key);toggleSkins(false);$('skinToggle').focus({preventScroll:true})}
- $('quickSkins').append(quick)
 }
 for(const [i,finish] of finishes.entries()){
  const b=btn($('finishes'),'',()=>chooseSkin('robot',i))
@@ -612,12 +618,14 @@ const atlas=initAtlas({items,manual,pairs,photos,pack,tip,addPoses(data){
  if(fresh)newClip(f,name)
  else{
   if(edited)record()
-  pause(true);fade=null;pose=solve(f,rigData);edited=true;refresh()
+  pause(true);pose=solve(f,rigData);edited=true;setEditing(true)
   tip('已应用姿势。点「记录当前帧」保存。')
  }
 }})
 function tab(to){
  mode=to
+ document.body.classList.toggle('inAtlas',to!=='work')
+ $('work').hidden=to==='work'
  $('studio').hidden=mode!=='work';$('atlas').hidden=mode==='work'
  on($('work'),mode==='work');on($('bank'),mode!=='work')
  if(mode==='work')refresh()
@@ -625,26 +633,31 @@ function tab(to){
 }
 hit('work',()=>tab('work'));hit('bank',()=>tab('bank'))
 window.onkeydown=e=>{
- if($('help').open||$('naming').open||e.target.matches('input:not([type=range]),select')||mode!=='work')return
+ if($('help').open||$('naming').open||$('squareSheet').open)return
+ if(e.key==='Escape'&&mode==='atlas'){tab('work');return}
+ if(e.key==='Escape'&&editing&&e.target.matches('#inspector input,#inspector select')){setEditing(false);return}
+ if(e.target.matches('input:not([type=range]),select')||mode!=='work')return
+ if(e.key==='Escape'&&!$('exports').hidden){setExport(false);return}
  if(e.key==='Escape'&&!$('quickSkins').hidden){
    toggleSkins(false);$('skinToggle').focus({preventScroll:true});return
  }
+ if(e.key==='Escape'&&!document.body.classList.contains('focus')&&editing){setEditing(false);return}
  if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-9]$/.test(e.key)&&Number(e.key)<=skins.length){
    selectCard(skins[Number(e.key)-1][0]);toggleSkins(false);return
  }
- if(e.target.matches('input[type=range]'))return
+ if(e.target.matches('input[type=range]')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
  if(e.key==='f'||e.key==='F'||(e.key==='Escape'&&document.body.classList.contains('focus')))focusStage()
  if(e.key==='/'){e.preventDefault();$('search').focus();return}
  if(e.key===' '){e.preventDefault();$('play').click()}
- if(category===3&&visibleClips.length&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+ if(shelf.group===3&&shelf.visible.length&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
    e.preventDefault()
-   const n=visibleClips.length,i=visibleClips.indexOf(clip)
+   const n=shelf.visible.length,i=shelf.visible.indexOf(clip)
    const next=i<0?0:(i+n+(e.key==='ArrowDown'?1:-1))%n
-   visitPose(next)
+   shelf.visit(next)
  }
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-1:1)/60)}
  if(e.key.toLowerCase()==='k'&&!e.ctrlKey&&!e.metaKey)record()
- if(e.key.toLowerCase()==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('undo').click()}
+ if(e.key.toLowerCase()==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
 }
 new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))
 // A shared character link owns only the initial pose. Changing skins or
@@ -654,13 +667,13 @@ const landing=(queryStyle===styleKey||queryStyle===femaleModel&&styleKey==='anat
   optimus:['idle',-27,6,1.1,.90],
   anatomy:['idle',-19,5,1.22,.861]
 })[styleKey]
-const linkedPose=clips.find(c=>c.id===query.get('pose'))
+const linkedPose=clips.find(c=>c.id===query.get('pose')||'base/'+c.id===query.get('pose'))
 const opening=linkedPose??(landing?clips.find(c=>c.id===landing[0]):null)
 if(opening){
- clip=opening;history=histories.get(clip);time=0
- pause(clip.frames.length===1)
+ clip=opening;history=histories.get(clip);future=futures.get(clip)??[];futures.set(clip,future);time=heroTime(clip)
+ stage?.fit(clip,sourceRig)
+ pause(true)
  if(linkedPose){
-   stage?.fit(clip)
    if(query.has('at')){
      time=clamp(Number(query.get('at'))||0,0,clip.duration)
      pause(true)
@@ -671,7 +684,7 @@ if(opening){
    const [,axis,tilt,zoom,lift]=landing
    Object.assign(stage,{axis,tilt,zoom,lift})
  }
-}else stage?.fit(clip)
+}else stage?.fit(clip,sourceRig)
 if(styleKey==='anatomy'&&stage&&query.get('part')){
  const choice=query.get('part')
  if([...$('region').options].some(option=>option.value===choice)){
@@ -682,19 +695,18 @@ if(styleKey==='anatomy'&&stage&&query.get('part')){
 if(stage?.divided&&!linkedPose&&opening){
  stage.axis=0;stage.tilt=3
 }
-if(query.get('poses')==='1'||opening?.frames.length===1)filter(3)
-list(!!opening);indicators();refresh()
+shelf.filter(query.get('poses')==='1'?3:bucket(clip),true)
+pause(true);indicators();refresh()
+if(query.get('edit')==='1'||(query.get('edit')!=='0'&&/\/studio\.html$/.test(location.pathname)))setEditing(true)
 let tick=performance.now()
 function update(now){
  const dt=clamp((now-tick)/1000,0,.12)
  tick=now
- if(mode==='work'&&(playing||fade)){
-   if(playing){
-    time+=dt*speed
-    if(time>=clip.duration){
-      if(clip.loop)time%=clip.duration
-      else{time=clip.duration;pause(true)}
-    }
+ if(mode==='work'&&playing){
+   time+=dt*speed
+   if(time>=clip.duration){
+     if(clip.loop)time%=clip.duration
+     else{time=clip.duration;pause(true)}
    }
    refresh()
  }

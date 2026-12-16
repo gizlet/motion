@@ -6,6 +6,7 @@ const brief=arg>0?process.argv[arg+1]:''
 const gzl=process.argv.includes('--gizlet')
 const bundle=entry=>buildSync({entryPoints:['src/gallery/'+entry+'.js'],bundle:true,write:false,minify:true,charset:'utf8',legalComments:'none',format:entry==='illustration'?'esm':'iife'}).outputFiles[0].text
 const data=read('docs/studio.html').match(/id="data">(.+?)<\/script>/s)[1]
+if(!brief&&!gzl){fs.writeFileSync('docs/ink.mjs',bundle('illustration'));process.exit(0)}
 const code=bundle('main').replace(/[ \t]+$/gm,'')
 const css=read('src/gallery/theme.css')
 const fields={
@@ -16,7 +17,6 @@ const fields={
  THEME:'<style>'+css+(brief?read(brief+'/spec.css'):'')+'</style>',
  LICENSE:read('notices/three.txt'),DATA:data
 }
-if(!brief&&!gzl)fs.writeFileSync('docs/ink.mjs',bundle('illustration'))
 if(gzl){
  fs.mkdirSync('dist/web',{recursive:true})
  fs.writeFileSync('dist/web/gallery.js',code)
