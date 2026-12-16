@@ -1,5 +1,7 @@
 # RayMotion robot
 
+In [Studio](https://gizlet.github.io/raymotion/), choose **GLB** to export all clips in the current project. The public starter project includes 31 clips. The browser and command-line tools share the same encoder.
+
 Run the exporter offline with Node.js and the project's installed `three` dependency.
 
 ```sh

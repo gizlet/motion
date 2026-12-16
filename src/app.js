@@ -2,6 +2,7 @@ import {Stage} from './stage.js'
 import {rig,legs,clamp,unit,mul,add,sub,reach,validate,mirror,poseAt,blend,sample,solve,fromPoints} from './motion.js'
 import {initAtlas} from './atlas.js'
 import {icons,icon} from './icons.js'
+import {encodeGlb} from './glb.js'
 import {finishes} from './avatar.js'
 icons()
 
@@ -33,7 +34,8 @@ function indexClips(){
 indexClips()
 try{stage=new Stage($('canvas'))}catch(err){console.warn(err);$('nogl').hidden=false}
 const download=(name,data)=>{
- const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+ const model=data instanceof Uint8Array
+ const link=document.createElement('a'),url=URL.createObjectURL(new Blob([model?data:JSON.stringify(data)],{type:model?'model/gltf-binary':'application/json'}))
  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 function svg(points){
@@ -122,6 +124,7 @@ function indicators(){
  $('remove').disabled=clip.frames.length<2
 }
 function pause(v){
+ if(v)fade=null
  playing=!v;$('play').innerHTML=icon(playing?'pause':'play')
 }
 function openClip(c){
@@ -136,7 +139,11 @@ function openClip(c){
  if(playing===false)fade=null
  refresh()
 }
-function keyAt(t){return clip.frames.findIndex(f=>Math.abs(f.time-t)<.0005)}
+function keyAt(t){
+ let nearest=-1,best=.0005
+ clip.frames.forEach((f,i)=>{const d=Math.abs(f.time-t);if(d<best){nearest=i;best=d}})
+ return nearest
+}
 function snapshot(){
  history.push({clip:deep(clip),time})
  if(history.length>24)history.shift()
@@ -199,7 +206,7 @@ function record(){
   if(lock&&(a[1]<.086||source.weights[s]>.999))pins[s]=a.slice()
  }
  snapshot()
- const k=fromPoints(pose,+time.toFixed(6),pins,rigData)
+ const k=fromPoints(pose,time,pins,rigData)
  k.time=Math.min(clip.duration,k.time)
  const i=keyAt(time)
  if(i>=0){k.time=clip.frames[i].time;clip.frames[i]=k}
@@ -324,6 +331,16 @@ hit('save',()=>{
  download('motions.json',validate({version:1,rig:rigData,clips}))
  tip('已导出 '+clips.length+' 段动作，raylib 示例可以直接加载。')
 })
+hit('mesh',()=>{
+ if(edited)record()
+ const face=Array.from($('skins').children).findIndex(b=>b.getAttribute('aria-pressed')==='true')
+ if(clips.reduce((n,c)=>n+c.duration*60+c.frames.length,0)>48000)return tip('动画时长过长，请先导出 JSON 并使用仓库中的 GLB 导出工具。')
+ try{
+  const bytes=encodeGlb({version:1,rig:rigData,clips},face)
+  download('raymotion.glb',bytes)
+  tip('已导出带骨骼的 GLB，包含 '+clips.length+' 个动作。')
+ }catch{tip('导出失败，请检查关键帧间距或先导出 JSON。')}
+})
 hit('import',()=>$('file').click())
 $('file').onchange=async e=>{
  const file=e.target.files[0];e.target.value=''
@@ -354,7 +371,7 @@ hit('cancelName',()=>$('naming').close())
 $('nameForm').onsubmit=e=>{
  e.preventDefault()
  const id=$('clipId').value.trim(),name=$('displayName').value.trim()
- if(!id||!name||clips.some(c=>c!==clip&&c.id===id)){ $('nameError').textContent='名称不能为空，动作 ID 不能与其他动作重复。';return }
+ if(!/^[A-Za-z0-9_./-]+$/.test(id)||!name||clips.some(c=>c!==clip&&c.id===id)){ $('nameError').textContent='名称不能为空，动作 ID 不能与其他动作重复。';return }
  if(edited)record()
  snapshot();clip.id=id;clip.name=name;reveal();indicators();$('naming').close()
 }
@@ -397,7 +414,7 @@ window.onkeydown=e=>{
  if(e.key==='/'){e.preventDefault();$('search').focus();return}
  if(e.key===' '){e.preventDefault();$('play').click()}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-1:1)/60)}
- if(e.key.toLowerCase()==='k')record()
+ if(e.key.toLowerCase()==='k'&&!e.ctrlKey&&!e.metaKey)record()
  if(e.key.toLowerCase()==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('undo').click()}
 }
 new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))

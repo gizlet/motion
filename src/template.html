@@ -18,9 +18,10 @@
     <button id="guide" class="icon" title="操作指南" aria-label="操作指南"><i data-icon="help"></i></button>
     <a class="icon" title="GitHub 仓库" aria-label="GitHub 仓库" href="https://github.com/gizlet/raymotion" target="_blank" rel="noreferrer"><i data-icon="github"></i></a>
     <span class="divide"></span>
-    <button id="import" title="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
+    <button id="import" title="导入动作包" aria-label="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
     <input hidden id="file" type="file" accept=".json,application/json">
-    <button class="primary" id="save" title="导出动作包"><i data-icon="download"></i><span>导出动作包</span></button>
+    <button id="mesh" title="导出当前角色与全部动作" aria-label="导出 3D 模型 GLB"><i data-icon="cube"></i>GLB</button>
+    <button class="primary" id="save" aria-label="导出动作包" title="导出动作包"><i data-icon="download"></i><span>导出动作包</span></button>
   </div>
 </header>
 <main id="studio">
@@ -130,16 +131,16 @@
   <h3>制作动作</h3>
   <p>点动作库旁的加号创建动作，在新时间点摆好姿势，按 K 记录。点击时间轴菱形可定位关键帧。修改会在切换时间、动作或导出时写入。按 Ctrl / ⌘ + Z 撤销，按 F 切换专注模式。刷新前请导出动作包。</p>
   <h3>姿势图谱</h3>
-  <p>内置图谱由示例动作生成，支持五个机位。可载入本地二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
+  <p>内置图谱由示例动作生成，支持五个机位。可用「载入本地图谱」打开二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
   <h3>使用动作包</h3>
-  <p>导入会替换动作库。导出 JSON 可用于 Rust SDK 和 GLB 导出工具。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
+  <p>导入会替换动作库。「导出动作包」保存可编辑的 JSON。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留所选配色。动态围巾仅在编辑器中显示，纯骨架模式会导出白色角色。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
   <p><a href="https://github.com/gizlet/raymotion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
 </dialog>
 <dialog id="naming">
   <form id="nameForm">
     <div class="heading"><h2>编辑动作信息</h2></div>
     <label>动作名称<input required id="displayName" maxlength="36"></label>
-    <label>动作 ID<input required id="clipId" maxlength="72" pattern="[a-zA-Z0-9_./\-]+"></label>
+    <label>动作 ID<input required id="clipId" maxlength="72" pattern="[a-zA-Z0-9_.\/\-]+"></label>
     <p class="tip" id="nameError">ID 区分大小写，可用英文、数字、斜线、点、横线和下划线。</p>
     <div class="row"><button type="button" id="cancelName">取消</button><button type="submit" class="primary">保存</button></div>
   </form>

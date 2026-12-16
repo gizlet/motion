@@ -6,6 +6,8 @@ RayMotion is a browser editor and a Rust animation runtime for games. Its shared
 
 ## Studio
 
+The **GLB** button exports all clips as a skinned, animated character in the selected finish. The **导出动作包** button saves editable JSON. The bare-skeleton view exports the default pearl model. The moving scarf is a Studio preview effect.
+
 Select a motion in the left panel. Drag the background to orbit. Use the wheel to zoom or the camera presets to compare angles. Select a joint and drag it, or adjust the X, Y and Z controls. Switch between three runner finishes and the bare skeleton without changing the animation.
 
 - Space toggles playback. Left and Right step by 1/60 second. Click a diamond to seek to a key.

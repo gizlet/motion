@@ -95,7 +95,7 @@ export class Stage{
     const {clientWidth:w,clientHeight:h}=this.canvas
     if(!w||!h)return
     if(w!==this.w||h!==this.h){this.renderer.setSize(w,h,false);this.w=w;this.h=h}
-    const half=Math.max(1.22,1.14*h/w)/this.zoom
+    const half=Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
     const cam=this.camera
     cam.top=half;cam.bottom=-half;cam.right=half*w/h;cam.left=-cam.right
     const a=this.axis*Math.PI/180,b=this.tilt*Math.PI/180

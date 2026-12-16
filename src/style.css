@@ -62,7 +62,7 @@ small,output,.meta,.badge,kbd,#campos{font:12px/1.45 var(--mono);color:var(--mut
 #sheets small{max-width:37%;overflow:hidden;text-overflow:ellipsis}
 #items button[aria-pressed=true]>small{color:var(--accent)}
 #items svg,#sheets svg{padding:3px;width:42px;height:44px;background:#11161e;border-radius:7px;stroke:none}
-#sheets svg{background:#f5f7f7}
+#sheets svg{background:#f5f7f7;color:#30465e}
 #items h3{font-size:12px;color:#96a5ba;font-weight:500;letter-spacing:.06em;padding:15px 4px 7px;margin-top:4px;border-top:1px solid var(--edge)}
 #duplicate{font-size:13px;min-height:37px}
 .middle{gap:11px}
@@ -111,7 +111,7 @@ canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 #playhead:before{content:'';position:absolute;left:-5px;top:-1px;background:#a9ffde;width:11px;height:10px;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
 .ticks{margin:3px 0 0}.ticks small{font-size:11px}
 .options{overflow:auto}
-.inspector{display:flex;flex-direction:column;gap:14px;padding:21px 20px;border-bottom:1px solid var(--edge)}
+.inspector{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-bottom:1px solid var(--edge)}
 .inspector:last-child{border:0}
 .inspector h2 svg{color:#96a4b7;width:17px}
 .row{gap:8px}.row button{flex:1;font-size:13px;line-height:1.2}
@@ -161,7 +161,7 @@ dialog h2{font-size:20px}dialog h3{margin:19px 0 4px;font-size:15px}
 dialog p{line-height:1.8;color:#c2cddd;font-size:14px}dialog a{color:var(--accent)}
 #nameForm{display:grid;gap:16px}#nameForm label{display:grid;gap:6px;color:#a8b7ca}#nameForm input{color:white}
 .focus #studio{display:flex;position:fixed;inset:0;z-index:5;background:var(--bg);margin:0;padding:8px}.focus aside{display:none}.focus .middle{height:100%;width:100%}
-@media(max-height:815px),(max-width:1180px){
+@media(max-height:850px),(max-width:1180px){
  header{height:60px;padding:0 17px}
  main{gap:9px;margin:10px 11px 0;grid-template-columns:clamp(202px,19vw,244px) minmax(0,1fr) clamp(238px,21vw,282px)}
  .inspector{gap:10px;padding:15px 14px}
@@ -172,7 +172,7 @@ dialog p{line-height:1.8;color:#c2cddd;font-size:14px}dialog a{color:var(--accen
  .middle{gap:9px}footer{min-height:34px}
  .camera button{padding:5px 9px}
 }
-@media(max-height:705px) and (min-width:931px){
+@media(max-height:717px) and (min-width:931px){
  #app{min-height:606px}
  header{height:54px}.inspector{padding:11px 14px;gap:8px}.toggles{gap:5px}
  #skins button{height:32px;min-height:32px}
@@ -240,5 +240,21 @@ svg:not([stroke-width]){stroke-width:1.7}
 #dots{touch-action:none}
 #title{max-width:clamp(115px,16vw,300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 #clipcode{max-width:16vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-@media(min-width:931px) and (max-height:759px){.inspector{padding:11px 15px;gap:9px}.toggles{gap:7px}#skins button{height:35px}}
+@media(min-width:931px) and (max-height:773px){.inspector{padding:11px 15px;gap:9px}.toggles{gap:7px}#skins button{height:35px}}
 @media(max-width:710px){#title{max-width:26vw}#clipcode{max-width:32vw}}
+
+@media(min-width:931px) and (max-height:679px){
+ #app{min-height:627px}.inspector{padding:9px 12px;gap:7px}
+ .toggles{gap:4px}.toggles button{min-height:20px}.options select{padding:4px 10px}
+ .inspector h2{font-size:14px}.toggles button:after{height:16px}.frames .form input{height:29px;min-height:29px}
+}
+@media(max-width:930px) and (min-width:711px){header .actions #guide{display:flex}}
+#dots{isolation:isolate}
+#record{white-space:nowrap}
+#record svg{width:16px}
+
+#mesh{font-size:12px;padding:7px 11px;font-weight:620}
+@media(max-width:1120px) and (min-width:931px){.actions a,.actions .divide{display:none}nav button{padding:7px 11px}}
+@media(max-width:930px) and (min-width:711px){#import span,#save span{display:none}nav button{padding:7px 10px}.actions{gap:0}.actions .primary{margin-left:5px}}
+@media(max-width:710px){.actions{gap:4px}#import span{display:none}#mesh{font-size:11px;padding:6px 8px}#mesh svg{display:none}.actions #guide{display:flex}}
+@media(max-width:360px){.actions{gap:0}.actions .primary{margin-left:5px}.brand h1{font-size:17px}}
