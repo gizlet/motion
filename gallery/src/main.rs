@@ -395,10 +395,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let zh = !env::var("GIZLET_LANG")
         .unwrap_or_default()
         .starts_with("en");
+    // Large hidden windows can overflow the macOS placement coordinates when
+    // GLFW centers them on a smaller display. Render those captures offscreen.
+    let offscreen = screenshot.is_some() && (size.0 > 1024 || size.1 > 768);
+    let window = if offscreen { (640, 480) } else { size };
     // All graphics and input calls happen on the main thread with a live context.
     unsafe {
         rl::SetConfigFlags(flags);
-        rl::InitWindow(size.0, size.1, c"Motion".as_ptr());
+        rl::InitWindow(window.0, window.1, c"Motion".as_ptr());
         if !rl::IsWindowReady() || rl::rlGetShaderIdDefault() == 0 {
             return Err("raylib window unavailable".into());
         }
@@ -408,7 +412,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         rl::SetTargetFPS(60);
     }
-    let result = run(&mut v, screenshot.as_ref(), zh);
+    let target = offscreen.then(|| unsafe { rl::LoadRenderTexture(size.0, size.1) });
+    let result = run(&mut v, screenshot.as_ref(), target, zh);
+    if let Some(target) = target {
+        unsafe { rl::UnloadRenderTexture(target) }
+    }
     unsafe { rl::CloseWindow() }
     if screenshot.is_none() {
         if let Err(e) = v.settings().save() {
@@ -418,7 +426,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     result
 }
 
-fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dyn Error>> {
+fn run(
+    v: &mut Gallery,
+    output: Option<&CString>,
+    target: Option<rl::RenderTexture2D>,
+    zh: bool,
+) -> Result<(), Box<dyn Error>> {
+    if target.is_some_and(|t| t.id == 0 || t.texture.id == 0) {
+        return Err("could not allocate screenshot buffer".into());
+    }
     let font_seed = v
         .groups
         .iter()
@@ -438,8 +454,10 @@ fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dy
             if output.is_none() && rl::WindowShouldClose() {
                 break;
             }
-            let w = rl::GetScreenWidth() as f32;
-            let h = rl::GetScreenHeight() as f32;
+            let (w, h) = match target {
+                Some(t) => (t.texture.width as f32, t.texture.height as f32),
+                None => (rl::GetScreenWidth() as f32, rl::GetScreenHeight() as f32),
+            };
             let view = Layout::new(w, h);
             if output.is_none() {
                 let dt = rl::GetFrameTime().clamp(0., 0.08) as f64;
@@ -465,12 +483,27 @@ fn run(v: &mut Gallery, output: Option<&CString>, zh: bool) -> Result<(), Box<dy
             ui.dpi = rl::GetWindowScaleDPI().x.max(1.);
             ui.begin_frame();
             rl::BeginDrawing();
+            if let Some(t) = target {
+                rl::BeginTextureMode(t)
+            }
             rl::ClearBackground(PAPER);
             draw(v, &mut ui, &mut bg, &mut meshes, &ripples, view, zh);
+            if target.is_some() {
+                rl::EndTextureMode()
+            }
             rl::EndDrawing();
             frames += 1;
             if let Some(output) = output.filter(|_| frames >= 4) {
-                let image = rl::LoadImageFromScreen();
+                let image = if let Some(t) = target {
+                    let mut pixels = rl::LoadImageFromTexture(t.texture);
+                    if pixels.data.is_null() {
+                        return Err("could not read screenshot buffer".into());
+                    }
+                    rl::ImageFlipVertical(&mut pixels);
+                    pixels
+                } else {
+                    rl::LoadImageFromScreen()
+                };
                 let ok = rl::ExportImage(image, output.as_ptr());
                 rl::UnloadImage(image);
                 if !ok {
