@@ -33,7 +33,7 @@
     <button id="duplicate"><i data-icon="copy"></i>复制当前动作</button>
   </aside>
   <div class="middle">
-    <section class="screen" id="scene">
+    <section class="screen" id="scene" data-skin="ink">
       <canvas id="canvas" aria-label="三维角色，拖动空白处旋转，拖动关节摆姿"></canvas>
       <div class="upper">
         <div class="stamp"><div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div><small id="clipcode"></small></div>
@@ -41,6 +41,8 @@
       </div>
       <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
       <div class="lower">
+        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–5"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
+        <div id="quickSkins" role="group" aria-label="快速换肤" hidden></div>
         <div class="key"><em></em>左侧<i></i>右侧</div>
         <span id="campos"></span>
         <button id="expand" class="icon" title="专注模式 F" aria-label="专注模式"><i data-icon="expand"></i></button>
@@ -64,14 +66,10 @@
     </section>
   </div>
   <aside class="options">
-    <section class="inspector">
-      <div class="heading"><h2><i data-icon="helmet"></i>角色外观</h2><span class="meta" id="suitName">极地白</span></div>
-      <div id="skins" class="row">
-        <button title="极地白" aria-label="极地白" aria-pressed="true"><span></span></button>
-        <button title="曜石黑" aria-label="曜石黑"><span></span></button>
-        <button title="落日橙" aria-label="落日橙"><span></span></button>
-        <button title="显示纯骨架" aria-label="纯骨架"><i data-icon="skeleton"></i>骨架</button>
-      </div>
+    <section class="inspector stylePanel">
+      <div class="heading"><h2><i data-icon="palette"></i>角色皮肤</h2><span class="meta" id="suitName">水墨</span></div>
+      <div id="skins" role="group" aria-label="角色皮肤"></div>
+      <div id="finishes" hidden><span>机甲配色</span></div>
     </section>
     <section class="inspector">
       <div class="heading"><h2><i data-icon="joint"></i>关节控制</h2><span class="meta">21 关节</span></div>
@@ -126,6 +124,8 @@
 </div>
 <dialog id="help">
   <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
+  <h3>切换画风</h3>
+  <p>点击画面左下角「换肤」，或用数字键 1 至 5 切换水墨、极简、霓虹、机甲和骨架，当前动作与镜头保持不变。前面三款根据三维关节实时绘制，机甲使用 WebGL 2。当前浏览器会记住皮肤选择。</p>
   <h3>调整姿势</h3>
   <p>拖动画面旋转镜头，滚轮缩放。点击或拖动关节，或在右侧选择关节调整坐标。手腕和脚踝会带动肘、膝弯曲，拖动骨盆可移动全身。脚踝锁定只作用于有足部目标的帧。</p>
   <h3>制作动作</h3>
@@ -133,7 +133,7 @@
   <h3>姿势图谱</h3>
   <p>内置图谱由示例动作生成，支持五个机位。可用「载入本地图谱」打开二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
   <h3>使用动作包</h3>
-  <p>导入会替换动作库。「导出动作包」保存可编辑的 JSON。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留所选配色。动态围巾仅在编辑器中显示，纯骨架模式会导出白色角色。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
+  <p>导入会替换动作库。「导出动作包」保存可编辑的 JSON。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留对应外形和配色。水墨飞白、光晕、动态飘带和场景只在网页中显示，骨架模式导出白色机甲。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
   <p><a href="https://github.com/gizlet/raymotion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
 </dialog>
 <dialog id="naming">

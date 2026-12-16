@@ -1,6 +1,6 @@
-# RayMotion robot
+# Animated GLB export
 
-In [Studio](https://gizlet.github.io/raymotion/), choose **GLB** to export all clips in the current project. The public starter project includes 31 clips. The browser and command-line tools share the same encoder.
+In [Studio](https://gizlet.github.io/raymotion/), select a look and choose **GLB** to export it with every clip in the current project. The public starter project includes 31 clips. The browser and command-line tools share the same encoder.
 
 Run the exporter offline with Node.js and the project's installed `three` dependency.
 
@@ -11,15 +11,29 @@ node tools/export-glb.js --input data/motions.json --output dist/figure-motion.g
 
 Both commands write a self-contained glTF 2.0 file. Positional paths also work. The exporter overwrites the specified file and leaves other files in the output directory intact.
 
+## Choose a look
+
+The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The CLI uses the default pearl runner.
+
+| Finish | Geometry and materials |
+| --- | --- |
+| `'ink'` | Tapered black brush strokes, an oval head and a vermilion headband with two swept tails |
+| `'chalk'` | Rounded white strokes, two dot eyes and a tilted gold crown |
+| `'neon'` | Cyan-to-violet vertex colours, a midnight-blue core and an emissive cyan halo |
+| `0`, `1`, `2` | Pearl, dark or orange robot armour |
+| `3` | The skeleton preview exports the default pearl runner |
+
+The headband tails and crown move with the head. The paper background, flutter, ink flecks and light trails stay in Studio. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
+
 ## Preview in Blender
 
 1. Import the GLB using **File → Import → glTF 2.0**.
 2. Select **Motion rig**, open **Dope Sheet → Action Editor**, and pick an action by its clip ID.
-3. Set the timeline start to frame 0. Play a motion or scrub a static pose. Material Preview shows the pearl shell, wraparound visor and illuminated eyes. Mint marks the robot's left limbs and coral marks its right.
+3. Set the timeline start to frame 0. Play a motion or scrub a static pose. Use Material Preview to inspect the selected look.
 
 ## Game integration
 
-One skinned mesh shares a T-pose bind and the 21 joints in [FORMAT.md](FORMAT.md). Hard shells follow the limbs. Weighted trunk sections flex between joints. The eight PBR materials need no image files. Keep the identity parent `RigRoot` above the pelvis for raylib 6.0. It is outside the 21-joint skin.
+One skinned mesh shares a T-pose bind and the 21 joints in [FORMAT.md](FORMAT.md). Each look includes its own materials and needs no image files. Keep the identity parent `RigRoot` above the pelvis for raylib 6.0. It is outside the 21-joint skin.
 
 Coordinates use metres, +Y up and +Z forward. Each source clip becomes a glTF animation. Its `extras` include `label`, `loop` and `speed` in metres per second. Apply travel in the controller for in-place locomotion.
 

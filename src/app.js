@@ -4,6 +4,7 @@ import {initAtlas} from './atlas.js'
 import {icons,icon} from './icons.js'
 import {encodeGlb} from './glb.js'
 import {finishes} from './avatar.js'
+import {skins} from './skins.js'
 icons()
 
 const $=id=>document.getElementById(id)
@@ -13,13 +14,13 @@ const btn=(parent,title,call)=>{const b=document.createElement('button');b.textC
 const on=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
 const hit=(id,fn)=>$(id).onclick=fn
 const deep=structuredClone
-const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放'
+const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–5 换肤'
 $('message').textContent=hint
 let msgId=0
 function tip(s){
  $('message').textContent=s;$('message').className='active'
  clearTimeout(msgId)
- msgId=setTimeout(()=>{$('message').className='';$('message').textContent='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放'},4500)
+ msgId=setTimeout(()=>{$('message').className='';$('message').textContent=hint},4500)
 }
 let clips=validate(deep(pack)).clips,rigData=pack.rig,clip=clips[2]
 let time=.065,playing=true,select=0,speed=1,ghost=false,lock=true,stage=null,drag=null,pose,edited=false
@@ -333,7 +334,7 @@ hit('save',()=>{
 })
 hit('mesh',()=>{
  if(edited)record()
- const face=Array.from($('skins').children).findIndex(b=>b.getAttribute('aria-pressed')==='true')
+ const face=styleKey==='robot'?finishIndex:styleKey==='bones'?3:styleKey
  if(clips.reduce((n,c)=>n+c.duration*60+c.frames.length,0)>48000)return tip('动画时长过长，请先导出 JSON 并使用仓库中的 GLB 导出工具。')
  try{
   const bytes=encodeGlb({version:1,rig:rigData,clips},face)
@@ -375,13 +376,69 @@ $('nameForm').onsubmit=e=>{
  if(edited)record()
  snapshot();clip.id=id;clip.name=name;reveal();indicators();$('naming').close()
 }
-const styles=['极地白','曜石黑','落日橙','纯骨架']
-Array.from($('skins').children).forEach((b,i)=>b.onclick=()=>{
- stage?.setModel(i)
- $('suitName').textContent=styles[i]
- Array.from($('skins').children).forEach((b,j)=>on(b,i===j))
- refresh()
-})
+const portraits={
+ ink:'<path d="M34 50Q32 36 40 29" stroke="#17191c" stroke-width="7"/><circle cx="36" cy="20" r="13.5" fill="#17191c"/><path d="M49 16Q33 20 23 18L9 12 1 16Q6 10 11 10L24 15 48 13Z" fill="#d83722"/><path d="M25 17Q13 24 2 19Q12 26 26 20Z" fill="#ba2d22"/><path d="M39 22l8-3-2 3Z" fill="white"/>',
+ chalk:'<path d="M30 47V31" stroke="#fffefa" stroke-width="6"/><circle cx="30" cy="26" r="12" fill="#fffefa"/><path d="M31 24v3m6-3v3" stroke="#172238" stroke-width="2.8"/><path d="m20 14-5-7 6 1 1-6 5 5 4-5v9Z" fill="#ffcb54"/>',
+ neon:'<g fill="none" stroke="#41ebff"><path d="M29 46l4-13" stroke-width="5"/><circle cx="34" cy="19" r="13" opacity=".3" stroke-width="7"/><circle cx="34" cy="19" r="13" stroke-width="2.6"/></g><path d="M35 18v4m7-4v4" stroke="#9efaff" stroke-width="2.4"/><path d="M5 30 22 24M11 34l15-7" stroke="#ab76ff" stroke-width="1.7"/>',
+ robot:'<path d="M20 44V33h18v11" fill="#ff593d"/><circle cx="30" cy="21" r="15" fill="#f4f7ff"/><path d="M22 18 45 16Q49 28 37 34L24 30Z" fill="#152234"/><path d="M32 21v5m8-6v5" stroke="#62efd4" stroke-width="2.7"/><circle cx="20" cy="22" r="6" fill="#889aaa" stroke="#e9edf0" stroke-width="2"/><circle cx="20" cy="22" r="2.5" fill="#1e333f"/>',
+ bones:'<g fill="none" stroke-width="3"><path d="M30 39V19" stroke="#ceebfa"/><path d="M30 23l13 6 10-9" stroke="#42edcb"/><path d="M30 23l-13-2-10 9" stroke="#ff8153"/></g><g fill="#ddf3ff"><circle cx="30" cy="11" r="7"/><circle cx="30" cy="23" r="3"/></g><circle cx="43" cy="29" r="3.6" fill="#42edcb"/><circle cx="17" cy="21" r="3.5" fill="#ff8153"/>'
+}
+let styleKey='ink',finishIndex=0
+const prefKey='raymotion.appearance.v1'
+function chooseSkin(key,finish=finishIndex,remember=true){
+ const info=skins.find(([k])=>k===key)
+ if(!info)return
+ try{stage?.setModel(key,finish)}catch{
+   tip('机甲需要 WebGL 2。可使用水墨、极简、霓虹或骨架。')
+   return
+ }
+ styleKey=key;finishIndex=finish
+ $('suitName').textContent=key==='robot'?finishes[finish].name:info[2]
+ $('skinLabel').textContent=info[1]
+ for(const group of [$('skins'),$('quickSkins')]){
+   for(const b of group.children)on(b,b.dataset.skin===key)
+ }
+ $('finishes').hidden=key!=='robot'
+ Array.from($('finishes').querySelectorAll('button')).forEach((b,i)=>on(b,i===finish))
+ if(remember){
+   try{localStorage.setItem(prefKey,JSON.stringify({key,finish}))}catch{}
+   const url=new URL(location.href)
+   if(url.searchParams.has('skin')&&/^https?:$/.test(url.protocol)){
+     url.searchParams.set('skin',key)
+     window.history.replaceState(window.history.state,'',url)
+   }
+ }
+ if(pose)refresh()
+}
+function toggleSkins(open){
+ $('quickSkins').hidden=!open
+ $('skinToggle').setAttribute('aria-expanded',String(open))
+}
+hit('skinToggle',()=>toggleSkins($('quickSkins').hidden))
+function dismissSkins(e){
+ if(!$('quickSkins').hidden&&!e.target.closest('#skinToggle,#quickSkins'))toggleSkins(false)
+}
+document.addEventListener('pointerdown',dismissSkins)
+document.addEventListener('focusin',dismissSkins)
+for(const [i,[key,label,title]] of skins.entries()){
+ const b=btn($('skins'),'',()=>chooseSkin(key))
+ b.dataset.skin=key;b.setAttribute('aria-label',label);b.title=title+' · '+(i+1)
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 60 44" stroke="none">'+portraits[key]+'</svg><span>'+label+'</span>'
+ const quick=b.cloneNode(true)
+ quick.onclick=()=>{chooseSkin(key);toggleSkins(false);$('skinToggle').focus({preventScroll:true})}
+ $('quickSkins').append(quick)
+}
+for(const [i,finish] of finishes.entries()){
+ const b=btn($('finishes'),'',()=>chooseSkin('robot',i))
+ b.setAttribute('aria-label',finish.name);b.title=finish.name
+ b.style.setProperty('--paint','#'+finish.shell.toString(16).padStart(6,'0'))
+}
+let preference
+try{preference=JSON.parse(localStorage.getItem(prefKey))}catch{}
+const queryStyle=new URLSearchParams(location.search).get('skin')
+chooseSkin('ink',0,false)
+const preset=queryStyle||preference?.key
+if(preset)chooseSkin(preset,Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:0,false)
 const zoom=fn=>{if(stage){stage.zoom=clamp(fn(stage.zoom),.45,2.75);refresh()}}
 hit('zin',()=>zoom(x=>x*1.13));hit('zout',()=>zoom(x=>x/1.13));hit('zoom',()=>zoom(()=>1))
 function focusStage(){
@@ -409,7 +466,14 @@ function tab(to){
 }
 hit('work',()=>tab('work'));hit('bank',()=>tab('bank'))
 window.onkeydown=e=>{
- if($('help').open||$('naming').open||e.target.matches('input,select')||mode!=='work')return
+ if($('help').open||$('naming').open||e.target.matches('input:not([type=range]),select')||mode!=='work')return
+ if(e.key==='Escape'&&!$('quickSkins').hidden){
+   toggleSkins(false);$('skinToggle').focus({preventScroll:true});return
+ }
+ if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-5]$/.test(e.key)){
+   chooseSkin(skins[Number(e.key)-1][0]);toggleSkins(false);return
+ }
+ if(e.target.matches('input[type=range]'))return
  if(e.key==='f'||e.key==='F'||(e.key==='Escape'&&document.body.classList.contains('focus')))focusStage()
  if(e.key==='/'){e.preventDefault();$('search').focus();return}
  if(e.key===' '){e.preventDefault();$('play').click()}

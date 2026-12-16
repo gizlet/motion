@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {Runner,Skeleton} from './avatar.js'
 import {clamp} from './motion.js'
+import {drawFlat} from './skins.js'
 
 const point=a=>new T.Vector3(...a)
 function gridMaterial(){
@@ -53,10 +54,22 @@ function floor(group){
 export class Stage{
   constructor(canvas){
     this.canvas=canvas
-    this.scene=new T.Scene()
-    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2))
+    this.ctx=canvas.getContext('2d')
+    this.ratio=Math.min(devicePixelRatio||1,2)
     this.camera=new T.OrthographicCamera(-1,1,1,-1,.1,40)
+    this.axis=-56;this.tilt=9;this.zoom=1;this.lift=.88
+    this.grid=new T.Group()
+    this.skin='ink'
+  }
+  // Start WebGL lazily. The drawing styles also work on browsers without WebGL.
+  initRobot(){
+    this.scene=new T.Scene()
+    const canvas=document.createElement('canvas')
+    canvas.className='shaded';canvas.setAttribute('aria-hidden','true')
+    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
+    this.renderer.setPixelRatio(this.ratio)
+    this.canvas.before(canvas)
+    if(this.w)this.renderer.setSize(this.w,this.h,false)
     const pmrem=new T.PMREMGenerator(this.renderer)
     const env=new RoomEnvironment()
     this.scene.environment=pmrem.fromScene(env,.04).texture
@@ -67,26 +80,28 @@ export class Stage{
     light([-.6,4,-5],0x9cbaff,2.3)
     light([-4,.6,.8],0x9feeff,.47)
     this.scene.add(new T.HemisphereLight(0xf1f9ff,0x738bba,.51))
-    this.grid=new T.Group();this.scene.add(this.grid)
+    this.scene.add(this.grid)
     this.plane=new T.Mesh(new T.PlaneGeometry(40,40),gridMaterial())
     this.plane.rotation.x=-Math.PI/2;this.grid.add(this.plane)
     floor(this.grid)
     this.primary=new Runner(this.scene)
-    this.skeleton=new Skeleton(this.scene);this.skeleton.root.visible=false
     this.ghosts=[.26,.105].map(a=>new Skeleton(this.scene,a))
     this.cursor=new T.Mesh(new T.TorusGeometry(.084,.004,8,56),new T.MeshBasicMaterial({color:0xf0ff88,depthTest:false,transparent:true}))
     this.cursor.renderOrder=10;this.scene.add(this.cursor)
     this.shadows=[0,1,2].map(()=>{const m=softShadow();this.scene.add(m);return m})
-    this.axis=-56;this.tilt=10;this.zoom=1;this.lift=.88
   }
-  setModel(i){
-    this.primary.root.visible=i<3
-    this.skeleton.root.visible=i===3
-    if(i<3)this.primary.finish(i)
+  setModel(key,finish=0){
+    if(key==='robot'){
+      if(!this.primary)this.initRobot()
+      this.primary.finish(finish)
+    }
+    this.skin=key
+    if(this.renderer)this.renderer.domElement.hidden=key!=='robot'
+    this.canvas.parentElement.dataset.skin=key
   }
   fit(c){
     const id=c.id.split('/').pop()
-    this.axis=c.speed?-48:id==='P026'?-21:c.id.startsWith('fight/')?-47:-18
+    this.axis=c.speed?-66:id==='P026'?-21:c.id.startsWith('fight/')?-53:-18
     this.lift=({P074:.56,P075:.42,P026:.56,P038:.48,P072:.49,jump:1.13,ko:.68})[id]??.88
     this.zoom=({P026:1.32,P038:1.34,P072:1.18,jump:.83,P011:.91,P008:.92,P012:.94,routine:.89})[id]??1
     this.tilt=id==='P075'?14:9
@@ -94,7 +109,13 @@ export class Stage{
   resize(){
     const {clientWidth:w,clientHeight:h}=this.canvas
     if(!w||!h)return
-    if(w!==this.w||h!==this.h){this.renderer.setSize(w,h,false);this.w=w;this.h=h}
+    if(w!==this.w||h!==this.h){
+      this.renderer?.setSize(w,h,false)
+      this.canvas.width=Math.round(w*this.ratio)
+      this.canvas.height=Math.round(h*this.ratio)
+      this.paper=null
+      this.w=w;this.h=h
+    }
     const half=Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
     const cam=this.camera
     cam.top=half;cam.bottom=-half;cam.right=half*w/h;cam.left=-cam.right
@@ -105,8 +126,17 @@ export class Stage{
   draw(p,ghosts,selected,moved=0,phase=0,pace=0){
     this.resize()
     if(!this.w)return
-    if(this.skeleton.root.visible)this.skeleton.update(p)
-    else this.primary.update(p,phase,pace)
+    if(this.skin!=='robot'){
+      const along=(a,b)=>point(p[b]).sub(point(p[a])).normalize()
+      const front=new T.Vector3().crossVectors(along(9,5),along(0,2))
+        .lerp(new T.Vector3().crossVectors(along(17,13),along(0,1)),.34).normalize()
+      const a=this.axis*Math.PI/180
+      this.heading=[Math.cos(a)*front.x-Math.sin(a)*front.z,Math.cos(a)*front.z+Math.sin(a)*front.x]
+      drawFlat(this,p,ghosts,selected,moved,phase,pace)
+      return
+    }
+    this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
+    this.primary.update(p,phase,pace)
     this.plane.material.uniforms.offset.value=moved%.5
     this.ghosts.forEach((body,i)=>{
       body.root.visible=!!ghosts[i]

@@ -6,16 +6,26 @@ RayMotion is a browser editor and a Rust animation runtime for games. Its shared
 
 ## Studio
 
-The **GLB** button exports all clips as a skinned, animated character in the selected finish. The **导出动作包** button saves editable JSON. The bare-skeleton view exports the default pearl model. The moving scarf is a Studio preview effect.
+Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the viewport, including on a phone or in focus mode. A skin change preserves the pose, playhead, camera and edits. Studio remembers your selection in this browser.
 
-Select a motion in the left panel. Drag the background to orbit. Use the wheel to zoom or the camera presets to compare angles. Select a joint and drag it, or adjust the X, Y and Z controls. Switch between three runner finishes and the bare skeleton without changing the animation.
+| Shortcut | Skin | Character |
+| --- | --- | --- |
+| 1 | [水墨 · Ink](https://gizlet.github.io/raymotion/?skin=ink) | Dry brush strokes and a flowing red headband against a paper landscape |
+| 2 | [极简 · Chalk](https://gizlet.github.io/raymotion/?skin=chalk) | White lines, dot eyes and a small gold crown |
+| 3 | [霓虹 · Neon](https://gizlet.github.io/raymotion/?skin=neon) | A luminous ring and cyan-to-violet strokes |
+| 4 | [机甲 · Runner](https://gizlet.github.io/raymotion/?skin=robot) | A 3D runner with pearl, dark and orange finishes |
+| 5 | [骨架 · Rig](https://gizlet.github.io/raymotion/?skin=bones) | Colour-coded joints for checking left and right |
+
+**GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the pearl runner. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出动作包** saves editable motion JSON independent of appearance.
+
+Select a motion on the left. Drag the background to orbit. Zoom with the wheel or use the camera presets to compare angles. Drag a joint to pose the character or adjust the X, Y and Z controls.
 
 - Space toggles playback. Left and Right step by 1/60 second. Click a diamond to seek to a key.
 - K records a keyframe. Changing the playhead, switching clips, starting playback or exporting captures a pending 3D edit. Undo with Ctrl or Command + Z.
 - Use the pencil beside the motion name to assign a game-facing ID. Export the JSON before leaving the page. Loading a motion pack replaces the active clips.
 - The atlas offers five projections for each of the 31 included motions. It also accepts a local landmark JSON file or a previous self-contained atlas HTML. Match local PNG or WebP references by file name. Save corrected 2D landmarks separately. The browser processes inputs locally and does not send them to a server.
 
-The editor uses WebGL 2 and Three.js. The runner is a visual aid. The exported JSON stores the pose data independently of its appearance. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
+All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. Only the runner requires WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
 
 ## Add RayMotion to a game
 
