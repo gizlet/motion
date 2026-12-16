@@ -130,13 +130,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test && npm run test:parity
-      - run: |
-          npm install --no-save --package-lock=false playwright@1.65.1
-          ./node_modules/.bin/playwright install --with-deps chromium
+      # The runner already provides Chrome. Avoid updating external apt
+      # repositories just to install a second browser for this test.
+      - run: npm install --no-save --package-lock=false playwright@1.65.1
       # The web gallery ships HTML, JavaScript and CSS under the browser target.
       - run: ./scripts/dev.sh package wasm32-unknown-emscripten
       - run: ./scripts/dev.sh test-web
         env:
+          CHROME_CHANNEL: chrome
           GIZLET_INPUT_WEB: ${{ github.workspace }}/device-input/web/src
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

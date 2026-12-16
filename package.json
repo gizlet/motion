@@ -11,6 +11,7 @@
     "./ink": "./docs/ink.mjs"
   },
   "scripts": {
+    "bake:gallery": "node tools/bake-gallery.mjs",
     "build": "node tools/build.js && node tools/build-gallery.js && npm run build:sdk",
     "test": "node --test tests/*.test.js",
     "glb": "node tools/export-glb.js",
@@ -18,8 +19,9 @@
     "test:parity": "node --test tests/sdk-parity.mjs"
   },
   "devDependencies": {
-    "three": "0.180.0",
-    "esbuild": "0.25.10"
+    "esbuild": "0.25.10",
+    "meshoptimizer": "0.24.0",
+    "three": "0.180.0"
   },
   "files": [
     "docs/motion.mjs",

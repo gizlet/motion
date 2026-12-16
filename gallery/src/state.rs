@@ -1,6 +1,7 @@
 //! Navigation, time and settings are independent of the drawing context.
+use crate::carousel::Scroll;
 use gizlet_device_input::{Button, Frame, BUTTONS};
-use motion::{Clip, Library};
+use motion::{Clip, Library, Player};
 use serde::{Deserialize, Serialize};
 use std::{env, fs, path::PathBuf};
 
@@ -11,14 +12,42 @@ pub enum Skin {
     Ink,
     Rig,
     Neon,
+    Chalk,
+    Mech,
+    G1,
+    Tesla,
+    Male,
+    Female,
 }
 impl Skin {
+    pub const ALL: [Self; 9] = [
+        Self::Ink,
+        Self::Rig,
+        Self::Neon,
+        Self::Chalk,
+        Self::Mech,
+        Self::G1,
+        Self::Tesla,
+        Self::Male,
+        Self::Female,
+    ];
     pub fn next(self) -> Self {
-        match self {
-            Self::Ink => Self::Rig,
-            Self::Rig => Self::Neon,
-            Self::Neon => Self::Ink,
-        }
+        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+    }
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|s| *s == self).unwrap()
+    }
+    pub fn label(self, zh: bool) -> &'static str {
+        let names = if zh {
+            [
+                "水墨", "骨架", "霓虹", "极简", "机甲", "G1", "Tesla", "男骨", "女骨",
+            ]
+        } else {
+            [
+                "Ink", "Rig", "Neon", "Chalk", "Mech", "G1", "Tesla", "Male", "Female",
+            ]
+        };
+        names[self.index()]
     }
 }
 pub const SPEEDS: [f64; 4] = [1., 0.5, 0.25, 2.];
@@ -129,6 +158,31 @@ impl<'a> Entry<'a> {
     }
 }
 
+// The lens follows the same smoothstep as the skeleton. Retargeting
+// during a rapid sweep starts from the visible lens, not the last tab.
+#[derive(Clone, Copy)]
+pub struct Framing {
+    pub height: f32,
+    pub radius: f32,
+    pub angle: f32,
+    pub phase: f32,
+}
+impl Framing {
+    fn mix(self, target: Self, t: f32) -> Self {
+        let weight = t * t * (3. - 2. * t);
+        let lerp = |x: f32, y: f32| x + (y - x) * weight;
+        let arc = |x: f32, y: f32, period: f32| {
+            x + ((y - x + period * 0.5).rem_euclid(period) - period * 0.5) * weight
+        };
+        Self {
+            height: lerp(self.height, target.height),
+            radius: lerp(self.radius, target.radius),
+            angle: arc(self.angle, target.angle, 360.),
+            phase: arc(self.phase, target.phase, 1.),
+        }
+    }
+}
+
 pub struct Gallery<'a> {
     pub groups: [Vec<Entry<'a>>; 3],
     pub group: usize,
@@ -138,7 +192,12 @@ pub struct Gallery<'a> {
     pub skin: Skin,
     pub angle: f32,
     pub speed: usize,
+    pub picker: Option<usize>,
+    pub scroll: Scroll,
+    pub player: Player<'a>,
+    lens: Option<(Framing, f64, f64)>,
     held: [bool; BUTTONS],
+    repeat: [f64; 2],
 }
 impl<'a> Gallery<'a> {
     pub fn new(lib: &'a Library) -> Self {
@@ -154,6 +213,8 @@ impl<'a> Gallery<'a> {
             groups[g].push(Entry::new(ns, c));
         }
         let mut v = Self {
+            player: Player::new(groups[0][0].clip),
+            lens: None,
             groups,
             group: 0,
             index: 0,
@@ -163,8 +224,12 @@ impl<'a> Gallery<'a> {
             angle: 0.,
             speed: 0,
             held: [false; BUTTONS],
+            repeat: [0.; 2],
+            picker: None,
+            scroll: Scroll::default(),
         };
         v.find("base/run");
+        v.settle();
         v
     }
     pub fn settings(&self) -> Settings {
@@ -177,6 +242,7 @@ impl<'a> Gallery<'a> {
     }
     pub fn restore(&mut self, p: Settings) {
         if self.find(&p.key) {
+            self.settle();
             self.angle = p.angle.rem_euclid(360.);
             self.skin = p.skin;
             self.speed = p.speed.min(SPEEDS.len() - 1);
@@ -194,29 +260,100 @@ impl<'a> Gallery<'a> {
         }
         false
     }
+    pub fn settle(&mut self) {
+        self.scroll = Scroll::default();
+        self.player.seek(self.time);
+        self.lens = None;
+    }
+    pub fn lens(&self) -> Framing {
+        let e = self.entry();
+        let target = Framing {
+            height: e.height,
+            radius: e.radius,
+            angle: self.angle,
+            phase: (self.time / e.clip.duration()) as f32,
+        };
+        match self.lens {
+            Some((source, t, _)) => source.mix(target, t.min(1.) as f32),
+            None => target,
+        }
+    }
     pub fn select(&mut self, g: usize, i: usize) {
+        let previous = self.lens();
+        if self.group == g {
+            self.scroll.retarget(self.index, i, self.groups[g].len());
+        } else {
+            self.scroll = Scroll::default();
+        }
         self.group = g;
         self.index = i;
         self.time = 0.;
         self.playing = !self.entry().still();
         self.angle = self.entry().yaw;
+        let duration = self.fade_length();
+        self.lens = Some((previous, 0., duration));
+        self.player.play(self.entry().clip, duration);
+    }
+    fn fade_length(&self) -> f64 {
+        (0.165 * if self.playing { SPEEDS[self.speed] } else { 1. })
+            .min(self.entry().clip.duration() * 0.55)
     }
     pub fn seek(&mut self, time: f64) {
         self.time = time.clamp(0., self.entry().clip.duration());
+        self.player.seek(self.time);
+        self.lens = None;
         self.playing = false;
     }
     pub fn tick(&mut self, dt: f64) {
-        if self.playing {
-            let c = self.entry().clip;
-            self.time = c.local_time(self.time + dt * SPEEDS[self.speed]);
-            if !c.is_looping() && self.time >= c.duration() {
-                self.playing = false
+        if self.picker.is_some() {
+            return;
+        }
+        self.scroll.advance(dt as f32);
+        if self.playing || self.lens.is_some() {
+            let step = if self.playing {
+                dt * SPEEDS[self.speed]
+            } else {
+                dt
+            };
+            let before = self.time;
+            self.player.advance(step);
+            if self.playing {
+                self.time = self.player.time();
+                if !self.entry().clip.is_looping() && self.time >= self.entry().clip.duration() {
+                    // Only the gallery loops one-shots. Preserve the original
+                    // pack behaviour for games and keep the fraction past the cut.
+                    self.time = (before + step).rem_euclid(self.entry().clip.duration());
+                    self.player.seek(self.time);
+                    self.lens = None;
+                }
+            }
+            if let Some((_, t, duration)) = &mut self.lens {
+                *t += step / *duration;
+                if *t >= 1. {
+                    self.lens = None;
+                }
             }
         }
     }
     pub fn press(&mut self, b: Button) {
         use Button::*;
+        if let Some(index) = self.picker {
+            match b {
+                Up => self.picker = Some((index + 6) % 9),
+                Down => self.picker = Some((index + 3) % 9),
+                Left => self.picker = Some((index + 8) % 9),
+                Right | X => self.picker = Some((index + 1) % 9),
+                A => {
+                    self.skin = Skin::ALL[index];
+                    self.picker = None;
+                }
+                B | Select => self.picker = None,
+                _ => {}
+            }
+            return;
+        }
         match b {
+            Select => self.picker = Some(self.skin.index()),
             Left | Right => {
                 let n = self.groups[self.group].len();
                 self.select(
@@ -230,6 +367,8 @@ impl<'a> Gallery<'a> {
                 if self.time >= self.entry().clip.duration() {
                     self.time = 0.
                 }
+                self.player.seek(self.time);
+                self.lens = None;
                 self.playing = !self.playing;
             }
             X => self.skin = self.skin.next(),
@@ -254,7 +393,25 @@ impl<'a> Gallery<'a> {
             let first = pressed && !self.held[b as usize];
             self.held[b as usize] = pressed;
             match b {
-                Button::B if first => return false,
+                Button::B if first && self.picker.is_none() => return false,
+                _ if self.picker.is_some() => {
+                    if first {
+                        self.press(b)
+                    }
+                }
+                Button::Left | Button::Right => {
+                    let idx = usize::from(b == Button::Right);
+                    if first {
+                        self.press(b);
+                        self.repeat[idx] = 0.38
+                    } else if pressed {
+                        self.repeat[idx] -= dt;
+                        if self.repeat[idx] <= 0. {
+                            self.press(b);
+                            self.repeat[idx] += 0.16;
+                        }
+                    }
+                }
                 Button::L1 | Button::R1 if pressed => {
                     self.angle += (if b == Button::L1 { -1. } else { 1. })
                         * if first { 4. } else { dt as f32 * 110. }
@@ -263,7 +420,10 @@ impl<'a> Gallery<'a> {
                 _ => {}
             }
         }
-        self.angle = (self.angle + frame.mapped.sticks[1].0 * dt as f32 * 160.).rem_euclid(360.);
+        if self.picker.is_none() {
+            self.angle =
+                (self.angle + frame.mapped.sticks[1].0 * dt as f32 * 160.).rem_euclid(360.);
+        }
         true
     }
 }
@@ -271,6 +431,51 @@ impl<'a> Gallery<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rapid_switches_keep_the_visible_pose_and_settle_on_stills() {
+        let lib = Library::builtin().unwrap();
+        let mut v = Gallery::new(&lib);
+        v.tick(0.2);
+        for key in ["base/P072", "base/P075", "fight/kick", "base/P008"] {
+            let old = v.player.sample();
+            let lens = v.lens();
+            assert!(v.find(key));
+            assert_eq!(v.player.sample(), old);
+            assert!((v.lens().height - lens.height).abs() < 1e-5);
+            v.tick(0.046);
+        }
+        v.tick(0.25);
+        assert_eq!(v.time, 0.);
+        assert_eq!(v.player.sample(), v.entry().clip.sample(0.));
+        assert!(v.lens.is_none());
+    }
+    #[test]
+    fn all_skins_retain_pose_camera_and_speed() {
+        let lib = Library::builtin().unwrap();
+        let mut v = Gallery::new(&lib);
+        v.tick(0.36);
+        let pose = v.player.sample();
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..9 {
+            seen.insert(v.skin.index());
+            v.press(Button::X);
+            assert_eq!(v.player.sample(), pose);
+        }
+        assert_eq!(seen.len(), 9);
+        assert_eq!(v.skin, Skin::Ink);
+        v.press(Button::Select);
+        v.press(Button::Up);
+        v.press(Button::Left);
+        v.tick(0.5);
+        assert_eq!(v.player.sample(), pose);
+        v.press(Button::A);
+        assert_eq!(v.skin, Skin::G1);
+        v.press(Button::Select);
+        v.press(Button::Right);
+        v.press(Button::B);
+        assert_eq!(v.skin, Skin::G1);
+        assert!(v.picker.is_none());
+    }
     #[test]
     fn gallery_reaches_each_clip() {
         let lib = Library::builtin().unwrap();
@@ -304,9 +509,13 @@ mod tests {
         assert!(!v.playing);
         assert!(v.find("fight/kick"));
         v.tick(10.);
-        assert!(!v.playing);
+        assert!(v.playing);
+        assert!((v.time - 5.0_f64.rem_euclid(v.entry().clip.duration())).abs() < 1e-7);
         v.press(Button::A);
-        assert_eq!(v.time, 0.);
+        let held = v.time;
+        v.tick(1.);
+        assert_eq!(v.time, held);
+        v.press(Button::A);
         assert!(v.playing);
         v.find("base/P072");
         assert!(!v.playing);
