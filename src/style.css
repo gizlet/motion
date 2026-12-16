@@ -255,7 +255,9 @@ svg:not([stroke-width]){stroke-width:1.7}
 /* Illustrated skins share the same pose, picked joints and camera. */
 #canvas,.shaded{position:absolute;inset:0;display:block;width:100%;height:100%}
 .shaded{pointer-events:none}
-:is(#skins,#quickSkins){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+:is(#skins,#quickSkins){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+:is(#skins,#quickSkins) button{grid-column:span 3}
+:is(#skins,#quickSkins) button:nth-child(n+5){grid-column:span 4}
 :is(#skins,#quickSkins) button{display:flex;flex-direction:column;gap:2px;background:#0f141e;min-height:0;overflow:hidden;padding:1px 1px 4px;border-radius:7px;border:1px solid #303744;color:#b5c0d0}
 :is(#skins,#quickSkins) button:hover{border-color:#8394aa;background:#26313d}
 :is(#skins,#quickSkins) button[aria-pressed=true]{background:#1e3737;color:#91ffe2;border-color:#72ebc6;box-shadow:0 0 0 1px #72ebc63d}
@@ -266,13 +268,11 @@ svg:not([stroke-width]){stroke-width:1.7}
 :is(#skins,#quickSkins) button[data-skin=robot] svg{background:#2c394c}
 :is(#skins,#quickSkins) button[data-skin=unitree] svg{background:radial-gradient(ellipse at 50% 46%,#5f7896,#21344b)}
 :is(#skins,#quickSkins) button[data-skin=optimus] svg{background:radial-gradient(ellipse at 50% 44%,#8e8183,#39343f)}
-:is(#skins,#quickSkins) button[data-skin=aria] svg{background:radial-gradient(ellipse at 50% 42%,#925274,#302041)}
 #suitName{max-width:55%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .stylePanel .heading h2{white-space:nowrap}
 #skinWarning{position:absolute;z-index:2;bottom:60px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:10px 14px;color:var(--fg);font-size:13px;text-align:center;line-height:1.65;background:#171c27f5;border:1px solid #5b687c;border-radius:9px;pointer-events:none}
 .screen[data-skin="unitree"]{background:radial-gradient(ellipse at 50% 86%,#5f95be29,transparent 45%),radial-gradient(ellipse at 50% 38%,#465c72,#233348 53%,#101a2b 92%)}
 .screen[data-skin="optimus"]{background:radial-gradient(ellipse at 49% 82%,#a2c4ef17,transparent 40%),radial-gradient(ellipse at 52% 33%,#655864,#312e3c 51%,#161923 90%)}
-.screen[data-skin="aria"]{background:radial-gradient(ellipse at 50% 42%,#5f4565,#19152f 77%)}
 #finishes{display:flex;gap:6px;align-items:center;color:#a5b0be;font-size:12px}
 #finishes span{margin-right:auto}
 #finishes button{flex:none;width:27px;height:25px;min-height:0;border:1px solid var(--edge);border-radius:6px;padding:1px}

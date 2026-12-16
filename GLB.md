@@ -24,12 +24,11 @@ The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The C
 | `'falcon'` | Night Falcon armour with cyan light strips and orange trim |
 | `'unitree'` | Compact silver humanoid with a blue face guide |
 | `'optimus'` | Tall white humanoid with a wraparound black face shield |
-| `'aria'` | Aria, a stylised character with a layered violet costume |
 | `3` | The skeleton preview exports the default polar white runner |
 
 The armour and character models use the geometry, colours and material parameters shown in Studio. The two humanoid designs are independent studies with no manufacturer affiliation. Finger and toe meshes are weighted to the existing hand and toe joints. For the brightest accents the file uses `KHR_materials_emissive_strength`. Viewers that ignore this extension still show the base emissive colour.
 
-The stage scenery, cel-shading ramp and contour pass are browser effects. The headband tails and crown move with the head. The paper background, flutter, ink flecks, light trails and Aria’s cel shading and outlines stay in Studio. The GLB uses standard PBR shading. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
+The headband tails and crown move with the head. The paper background, flutter, ink flecks and light trails stay in Studio. The GLB uses standard PBR shading. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
 
 ## Preview in Blender
 

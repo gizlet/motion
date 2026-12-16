@@ -1,8 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {Runner,Skeleton,isCharacter} from './avatar.js'
-import {theatre} from './theatre.js'
-import {illustrate} from './cel.js'
 import {radiance} from './radiance.js'
 import {clamp,solve} from './motion.js'
 import {drawFlat} from './skins.js'
@@ -103,7 +101,6 @@ export class Stage{
       if(!this.actors.has(key)){
         const actor=new Runner(this.scene,key)
         if(key==='robot')this.lightRig=radiance(actor)
-        if(key==='aria')illustrate(actor)
         this.actors.set(key,actor)
       }
       this.primary=this.actors.get(key)
@@ -111,7 +108,6 @@ export class Stage{
       if(key==='robot')this.primary.finish(finish)
     }
     this.skin=key
-    if(this.backdrop)this.backdrop.hidden=key!=='aria'
     if(this.renderer)this.renderer.domElement.hidden=!isCharacter(key)
     this.canvas.parentElement.dataset.skin=key
   }
@@ -133,10 +129,6 @@ export class Stage{
       this.zoom=clamp(half/Math.max((h-b+.39)*.60,(r-l+.37)*.635*aspect),.68,1.58)
       return
     }
-    if(this.skin==='aria'&&id==='P001'){
-      this.axis=2;this.tilt=4;this.lift=.92;this.zoom=1.14
-      return
-    }
     this.axis=c.speed?-66:id==='P026'?-21:c.id.startsWith('fight/')?-53:-18
     this.lift=({P074:.56,P075:.42,P026:.56,P038:.48,P072:.49,jump:1.13,ko:.68})[id]??.88
     this.zoom=({P026:1.32,P038:1.34,P072:1.18,jump:.83,P011:.91,P008:.92,P012:.94,routine:.89})[id]??1
@@ -150,7 +142,6 @@ export class Stage{
       this.canvas.width=Math.round(w*this.ratio)
       this.canvas.height=Math.round(h*this.ratio)
       this.paper=null
-      this.backdrop?.remove();this.backdrop=null
       this.w=w;this.h=h
     }
     const half=Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
@@ -173,10 +164,6 @@ export class Stage{
       return
     }
     this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
-    if(this.skin==='aria'&&!this.backdrop){
-      this.backdrop=theatre(this.w,this.h,this.ratio)
-      this.renderer.domElement.before(this.backdrop)
-    }
     this.primary.update(p)
     if(this.skin==='robot')this.lightRig(p,phase,pace)
     this.plane.material.uniforms.offset.value=moved%.5

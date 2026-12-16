@@ -16,7 +16,7 @@ const btn=(parent,title,call)=>{const b=document.createElement('button');b.textC
 const on=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
 const hit=(id,fn)=>$(id).onclick=fn
 const deep=structuredClone
-const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–8 换肤'
+const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–7 换肤'
 $('message').textContent=hint
 let msgId=0
 function tip(s){
@@ -452,17 +452,7 @@ const portraits={
    <path fill="#cfd6e0" d="M14 16C14-2 43-4 45 15L39 29Q28 39 18 27Z"/>
    <path fill="#080d17" d="M22 8Q33 2 42 8C50 16 42 31 36 32 24 33 18 20 22 8Z"/>
    <path fill="#354357" d="M23 10q4-6 15-3-11 2-13 12Z"/><path d="m26 10 5-2" stroke="#94a5bd" stroke-width="1"/>
-   <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`,
- aria:`<path fill="#3f316f" d="M12 36C8 9 20 2 32 4c12 0 18 8 15 30l-3 5-8 1-9-6-4 4Z"/>
-   <path fill="#7964d4" d="M7 45q5-9 18-10l10-1q10 2 17 11Z"/><path fill="#ffd8bf" d="M27 29h8v9l-5 4-5-4Z"/>
-   <path fill="#ffddc7" d="M20 18q11-8 21-3v9q-2 10-10 10t-11-9Z"/>
-   <path fill="#7962ce" d="M13 35C8 17 15 4 30 4q21-2 17 29l-5 4-2-21-5 6 1-8q-7 7-13 6l4-7q-10 6-5 25Z"/>
-   <path fill="#c6aaff" d="M16 23Q15 4 34 6 19 6 16 23m28-4q-4-9-8-12 8 2 8 12"/>
-   <path stroke="#2c1844" stroke-width="1.8" d="M25 23h3m7 0h3"/>
-   <path stroke="#ce466a" stroke-width="1.15" d="m31 29 3-.5"/>
-   <circle cx="18" cy="24" r="3.9" fill="#342350" stroke="#f9c269" stroke-width="1.4"/>
-   <path d="M18 25q3 7 12 5" stroke="#372353" fill="none" stroke-width="1.5"/>
-   <path fill="#ffcf76" d="m45 3 2 5 5 2-5 2-2 6-2-6-5-2 5-2Z"/><path fill="#69ffed" d="m30 38 3 3-3 3-3-3Z"/>`
+   <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`
 }
 let styleKey='ink',finishIndex=defaultFinish
 const prefKey='raymotion.appearance.v1'
@@ -532,10 +522,11 @@ const query=new URLSearchParams(location.search)
 const queryStyle=query.get('skin')
 const requestedFinish=finishes.findIndex(f=>f.id===query.get('finish'))
 chooseSkin('ink',defaultFinish,false)
-const preset=queryStyle||preference?.key
+const knownSkin=key=>skins.some(([id])=>id===key)
+const preset=knownSkin(queryStyle)?queryStyle:knownSkin(preference?.key)?preference.key:'ink'
 const savedFinish=Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:defaultFinish
 const startFinish=queryStyle==='robot'?(requestedFinish<0?defaultFinish:requestedFinish):savedFinish
-if(preset)chooseSkin(preset,startFinish,false)
+chooseSkin(preset,startFinish,false)
 const zoom=fn=>{if(stage){stage.zoom=clamp(fn(stage.zoom),.45,2.75);refresh()}}
 hit('zin',()=>zoom(x=>x*1.13));hit('zout',()=>zoom(x=>x/1.13));hit('zoom',()=>zoom(()=>1))
 function focusStage(){
@@ -571,7 +562,7 @@ window.onkeydown=e=>{
  if(e.key==='Escape'&&!$('quickSkins').hidden){
    toggleSkins(false);$('skinToggle').focus({preventScroll:true});return
  }
- if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-8]$/.test(e.key)){
+ if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-9]$/.test(e.key)&&Number(e.key)<=skins.length){
    chooseSkin(skins[Number(e.key)-1][0]);toggleSkins(false);return
  }
  if(e.target.matches('input[type=range]'))return
@@ -592,12 +583,11 @@ new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))
 // A shared character link owns only the initial pose. Changing skins or
 // restoring a saved appearance leaves the active pose and camera untouched.
 const landing=queryStyle===styleKey && stage && ({
-  aria:['P001',2,4,1.14,.92],
   unitree:['idle',-27,6,1.1,.90],
   optimus:['idle',-27,6,1.1,.90]
 })[queryStyle]
 const linkedPose=clips.find(c=>c.id===query.get('pose')&&c.frames.length===1)
-const opening=linkedPose||(landing && clips.find(c=>c.id===landing[0]))
+const opening=linkedPose??(landing?clips.find(c=>c.id===landing[0]):null)
 if(opening){
  clip=opening;history=histories.get(clip);time=0
  pause(clip.frames.length===1)

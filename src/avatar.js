@@ -2,10 +2,9 @@ import * as T from 'three'
 import { armor, materials, finishes, defaultFinish } from './armor.js'
 import { unitree } from './unitree.js'
 import { optimus } from './optimus.js'
-import { aria } from './aria.js'
 export { finishes, defaultFinish }
 
-const characters={unitree,optimus,aria}
+const characters={unitree,optimus}
 export const isCharacter=key=>key==='robot'||Object.hasOwn(characters,key)
 import { rig } from './motion.js'
 
