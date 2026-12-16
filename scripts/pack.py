@@ -89,8 +89,17 @@ def build_native(target, entry):
         if toolchain_key in env:
             env["MOTION_BASE_TOOLCHAIN"] = env[toolchain_key]
         env[toolchain_key] = str(ROOT / "scripts/msvc-static-crt.cmake")
-        key = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS"
-        env[key] = env.get(key, "") + " -Ctarget-feature=+crt-static"
+    # Keep machine-specific paths out of Rust panic sites and debug strings.
+    # Preserve caller-supplied flags (including cross-linker options) and use
+    # Cargo's encoded form so that directories containing spaces stay intact.
+    key = "CARGO_TARGET_" + target.upper().replace("-", "_") + "_RUSTFLAGS"
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
+    args = flags.split("\x1f") if flags else env.get("RUSTFLAGS", env.get(key, "")).split()
+    if target == WINDOWS:
+        args.append("-Ctarget-feature=+crt-static")
+    for path, replacement in [(Path.home(), "/build"), (ROOT, "/motion"), (target_dir, "/target")]:
+        args.append(f"--remap-path-prefix={path.resolve()}={replacement}")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(args)
     if target == HANDHELD:
         env["GIZLET_RAYLIB_LIB"] = str(Path(env["GIZLET_RAYLIB_LIB"]).resolve())
         zig = subprocess.check_output(["zig", "env"], text=True)

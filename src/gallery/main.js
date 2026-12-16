@@ -72,7 +72,15 @@ function render(){
 }
 function mark(){
  set($('star'),saved.has(clip.id))
- for(const b of $('frames').children)set(b,b.dataset.id===clip.id)
+ const strip=$('frames')
+ for(const b of strip.children){
+   const active=b.dataset.id===clip.id
+   set(b,active)
+   if(active&&packaged){
+     const r=b.getBoundingClientRect(),box=strip.getBoundingClientRect()
+     if(r.left<box.left||r.right>box.right)strip.scrollLeft+=r.left-box.left+(r.width-box.width)/2
+   }
+ }
 }
 function select(c,autoplay=false){
  clip=c;t=autoplay?0:c.duration*startPhase(c)
@@ -149,12 +157,12 @@ function applySkin(id){
  $('look').firstElementChild.style.background=hues[i]
  for(const b of $('looks').children)set(b,b.dataset.skin===skin)
 }
-click('look',()=>menu($('looks').hidden))
+click('look',()=>packaged?pad('x'):menu($('looks').hidden))
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#look,#looks'))menu(false)})
 click('star',()=>{if(saved.has(clip.id))saved.delete(clip.id);else saved.add(clip.id);storeSaved();populate()})
 click('play',transport)
-click('loop',()=>{repeat=!repeat;set($('loop'),repeat)})
-click('speed',()=>{speed=({1:.5,.5:.25,.25:2,2:1})[speed];$('speed').textContent=speed+'×'})
+click('loop',()=>{repeat=!repeat;set($('loop'),repeat);dirty=true})
+click('speed',()=>{speed=({1:.5,.5:.25,.25:2,2:1})[speed];$('speed').textContent=speed+'×';dirty=true})
 for(const [id,step] of [['prev',-1],['next',1]])click(id,()=>{pause();t=clamp(t+step/60,0,clip.duration);dirty=true})
 $('seek').oninput=()=>{pause();t=+$('seek').value*clip.duration/10000;dirty=true}
 for(const b of $('groups').children)b.onclick=()=>showGroup(b.dataset.tab)
@@ -243,7 +251,7 @@ function pad(k){
  if(k==='b'){
    if(!$('how').hidden||!$('shot').hidden||!$('looks').hidden){$('how').hidden=true;$('shot').hidden=true;menu(false)}
    else if($('preview').classList.contains('focus'))$('expand').click()
-   else {showGroup('base');select(pack.clips.find(c=>c.id==='run'));applySkin('ink');speed=1;$('speed').textContent='1×'}
+   else {showGroup('base');select(pack.clips.find(c=>c.id==='run'));applySkin('ink');speed=1;repeat=true;set($('loop'),true);$('speed').textContent='1×'}
  }
 }
 for(const b of document.querySelectorAll('[data-pad]')){
@@ -273,12 +281,45 @@ function animate(now){
   if(t>=clip.duration){if(repeat)t%=clip.duration;else{t=clip.duration;pause()}}
   dirty=true
  }
- if(dirty)render()
+ if(dirty){
+   render()
+   if(!pointers.size)saveView()
+ }
  last=now;requestAnimationFrame(animate)
+}
+const prefsKey='motion.viewer.v1'
+function readView(){
+ try {
+   const q=JSON.parse(player.storage.getItem(prefsKey))
+   if(!q||!pack.clips.some(c=>c.id===q.id))return null
+   return q
+ }catch{return null}
+}
+function saveView(){
+ if(!packaged||!player)return
+ const value=JSON.stringify({id:clip.id,skin,speed,yaw,tilt,zoom,repeat})
+ if(value===priorView)return
+ priorView=value
+ try{player.storage.setItem(prefsKey,value)}catch{}
+}
+let priorView=''
+const lastView=packaged&&!params.has('pose')&&readView()
+if(lastView){
+ clip=pack.clips.find(c=>c.id===lastView.id)
+ group=category(clip)
 }
 restore();populate();select(clip)
 if(params.get('skin')==='anatomy'&&params.get('sex')==='female')applySkin('anatomy-female')
-else applySkin(params.get('skin')||'ink')
+else applySkin(params.get('skin')||lastView?.skin||'ink')
+if(lastView){
+ if(Number.isFinite(lastView.yaw))yaw=lastView.yaw
+ if(Number.isFinite(lastView.tilt))tilt=clamp(lastView.tilt,-60,75)
+ if(Number.isFinite(lastView.zoom))zoom=clamp(lastView.zoom,.5,2.7)
+ if([1,.5,.25,2].includes(lastView.speed))speed=lastView.speed
+ repeat=lastView.repeat!==false
+ $('speed').textContent=speed+'×';set($('loop'),repeat);dirty=true
+}
+if(packaged)window.addEventListener('pagehide',saveView)
 if(params.has('at'))t=clamp(+params.get('at')||0,0,clip.duration)
 if(params.get('poses')==='1')showGroup('pose')
 if(params.get('compare')==='1'&&!packaged&&!prototype)location.replace('./studio.html'+location.search)

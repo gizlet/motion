@@ -45,6 +45,9 @@ try{
    const f=hosted?p.frameLocator('iframe'):p
    const expect=async(s,t)=>f.locator(s).filter({hasText:t}).first().waitFor()
    await expect('#clip','奔跑')
+   assert.equal(await f.locator('#frames button').count(),7)
+   await f.locator('#frames [data-id="run"]').waitFor({state:'visible'})
+   if(process.env.MOTION_WEB_SHOTS)await p.screenshot({path:join(process.env.MOTION_WEB_SHOTS,hosted?'hosted-run.png':'standalone-run.png')})
    const tap=async key=>{await p.keyboard.down(key);await p.waitForTimeout(75);await p.keyboard.up(key);await p.waitForTimeout(65)}
    await tap('ArrowRight');await expect('#clip','下蹲')
    await tap('ArrowLeft');await expect('#clip','奔跑')
@@ -63,6 +66,20 @@ try{
      await expect('#clip','移步')
    }
    if(process.env.MOTION_WEB_SHOTS)await p.screenshot({path:join(process.env.MOTION_WEB_SHOTS,hosted?'hosted.png':'standalone.png')})
+   await f.locator('#frames [data-id="fight/kick"]').click()
+   await expect('#clip','侧踢')
+   await f.locator('#star').click()
+   await f.locator('[data-tab="saved"]').click()
+   assert.equal(await f.locator('#frames .motion').count(),1)
+   if(!hosted){
+     await p.reload()
+     await expect('#clip','侧踢')
+     await expect('#skinName','骨架')
+     await expect('#speed','0.5×')
+     await f.locator('#star[aria-pressed=true]').waitFor()
+   }else{
+     await p.waitForFunction(()=>window.lastSave?.includes('fight/kick'))
+   }
    assert.deepEqual(errors,[])
    await p.close()
    console.log(hosted?'PASS hosted sandbox':'PASS standalone')

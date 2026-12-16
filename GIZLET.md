@@ -44,6 +44,8 @@ export GIZLET_INPUT_WEB=/path/to/device-input/web/src
 ./scripts/dev.sh test-web
 ```
 
+The browser player shows a horizontal strip of poses, keeps favorites and remembers the last clip, skin, camera and speed through the host storage API.
+
 The browser test serves `dist/web/` with the real input bridge at `/sdk/input/1.js`. It exercises both a standalone page and a sandboxed host under a prefixed path. To open the full gallery without a host, use `docs/index.html`. The browser package and the full gallery have separate entry points.
 
 ## Build local cartridges
