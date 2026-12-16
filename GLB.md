@@ -1,6 +1,6 @@
 # Animated GLB export
 
-In [Studio](https://gizlet.github.io/raymotion/), select a look and choose **GLB** to export it with every clip in the current project. The public starter project includes 31 clips. The browser and command-line tools share the same encoder.
+In [Studio](https://gizlet.github.io/raymotion/), select a look and choose **GLB** to export it with every clip in the current project. The public starter project includes 55 clips. The browser and command-line tools share the same encoder.
 
 Run the exporter offline with Node.js and the project's installed `three` dependency.
 
@@ -22,11 +22,14 @@ The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The C
 | `'neon'` | Cyan-to-violet vertex colours, a midnight-blue core and an emissive cyan halo |
 | `0`, `1`, `2` | Polar white, obsidian or sunset orange armour |
 | `'falcon'` | Night Falcon armour with cyan light strips and orange trim |
+| `'unitree'` | Compact silver humanoid with a blue face guide |
+| `'optimus'` | Tall white humanoid with a wraparound black face shield |
+| `'aria'` | Aria, a stylised character with a layered violet costume |
 | `3` | The skeleton preview exports the default polar white runner |
 
-The four armour finishes use the same plate geometry, colours and material parameters as the Studio runner. Fingers and toes have their own skin weights. For the brightest accents the file uses `KHR_materials_emissive_strength`. Viewers that ignore this extension still show the base emissive colour.
+The armour and character models use the geometry, colours and material parameters shown in Studio. The two humanoid designs are independent studies with no manufacturer affiliation. Finger and toe meshes are weighted to the existing hand and toe joints. For the brightest accents the file uses `KHR_materials_emissive_strength`. Viewers that ignore this extension still show the base emissive colour.
 
-The headband tails and crown move with the head. The paper background, flutter, ink flecks and light trails stay in Studio. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
+The stage scenery, cel-shading ramp and contour pass are browser effects. The headband tails and crown move with the head. The paper background, flutter, ink flecks, light trails and Aria’s cel shading and outlines stay in Studio. The GLB uses standard PBR shading. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
 
 ## Preview in Blender
 
@@ -36,7 +39,7 @@ The headband tails and crown move with the head. The paper background, flutter, 
 
 ## Game integration
 
-One skinned mesh shares a T-pose bind and the 21 joints in [FORMAT.md](FORMAT.md). Each look includes its own materials and needs no image files. Keep the identity parent `RigRoot` above the pelvis for raylib 6.0. It is outside the 21-joint skin.
+One skinned mesh shares a T-pose bind and the 21 joints in [FORMAT.md](FORMAT.md). Each look includes its own materials and needs no image files. Large batches are split into primitives of at most 65,535 vertices for 16-bit indices. Keep the identity parent `RigRoot` above the pelvis for raylib 6.0. It is outside the 21-joint skin.
 
 Coordinates use metres, +Y up and +Z forward. Each source clip becomes a glTF animation. Its `extras` include `label`, `loop` and `speed` in metres per second. Apply travel in the controller for in-place locomotion.
 

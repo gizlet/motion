@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { armor, materials, finishes, defaultFinish } from './armor.js'
+import { unitree } from './unitree.js'
+import { optimus } from './optimus.js'
+import { aria } from './aria.js'
 export { finishes, defaultFinish }
+
+const characters={unitree,optimus,aria}
+export const isCharacter=key=>key==='robot'||Object.hasOwn(characters,key)
 import { rig } from './motion.js'
 
 const up=new T.Vector3(0,1,0), across=new T.Vector3(1,0,0), forward=new T.Vector3(0,0,1)
@@ -27,8 +33,14 @@ function limbFront(y,down,front,bend){
 }
 
 export class Runner {
-  constructor(scene){
+  constructor(scene,key='robot'){
     this.root=new T.Group()
+    this.key=key
+    if(Object.hasOwn(characters,key)){
+      Object.assign(this,characters[key](this.root))
+      scene.add(this.root)
+      return
+    }
     scene.add(this.root)
     this.mat=materials()
     Object.assign(this,armor(this.root,this.mat))

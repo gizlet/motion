@@ -2,7 +2,7 @@
 
 [Open RayMotion Studio](https://gizlet.github.io/raymotion/) · [Rust SDK guide](sdk/README.md) · [Animation format](FORMAT.md) · [GLB export](GLB.md)
 
-RayMotion is a browser editor and a Rust animation runtime for games. Its shared skeleton has 21 joints, fixed bone lengths and wrist and ankle IK. The included library contains 7 basic clips, 14 arena clips and 10 static poses.
+RayMotion is a browser editor and a Rust animation runtime for games. Its shared skeleton has 21 joints, fixed bone lengths and wrist and ankle IK. The SDK includes 7 basic clips, 14 arena clips and 10 static poses. Studio adds 24 original figure studies for a total of 55 clips, including 34 still poses.
 
 ## Studio
 
@@ -15,6 +15,11 @@ Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the vie
 | 3 | [霓虹 · Neon](https://gizlet.github.io/raymotion/?skin=neon) | A luminous ring and cyan-to-violet strokes |
 | 4 | [夜隼 · Falcon](https://gizlet.github.io/raymotion/?skin=robot) | Articulated plates, a luminous visor and twin exhaust trails. Also available in [polar white](https://gizlet.github.io/raymotion/?skin=robot&finish=pearl), [onyx](https://gizlet.github.io/raymotion/?skin=robot&finish=onyx) and [orange](https://gizlet.github.io/raymotion/?skin=robot&finish=orange) |
 | 5 | [骨架 · Rig](https://gizlet.github.io/raymotion/?skin=bones) | Colour-coded joints for checking left and right |
+| 6 | [G1](https://gizlet.github.io/raymotion/?skin=unitree) | Silver shell, dark sensor panel and exposed joints, inspired by the [Unitree G1](https://www.unitree.com/g1/) |
+| 7 | [Optimus](https://gizlet.github.io/raymotion/?skin=optimus) | White body and wraparound visor, inspired by [Tesla Optimus](https://www.tesla.com/AI) |
+| 8 | [星律 · Aria](https://gizlet.github.io/raymotion/?skin=aria) | An original cel-shaded singer with silver-violet hair and a star motif |
+
+The two industrial robot studies are unofficial, independently modelled interpretations fitted to the shared human rig. They do not reproduce the machines' kinematics or physical dimensions.
 
 **GLB** exports every clip with a skinned 3D version of the selected character. The bare rig exports the polar white mech. Backgrounds, dry brush texture, glow, trails and flutter are preview effects. **导出动作包** saves editable motion JSON independent of appearance.
 
@@ -23,9 +28,12 @@ Select a motion on the left. Drag the background to orbit. Zoom with the wheel o
 - Space toggles playback. Left and Right step by 1/60 second. Click a diamond to seek to a key.
 - K records a keyframe. Changing the playhead, switching clips, starting playback or exporting captures a pending 3D edit. Undo with Ctrl or Command + Z.
 - Use the pencil beside the motion name to assign a game-facing ID. Export the JSON before leaving the page. Loading a motion pack replaces the active clips.
-- The atlas offers five projections for each of the 31 included motions. It also accepts a local landmark JSON file or a previous self-contained atlas HTML. Match local PNG or WebP references by file name. Save corrected 2D landmarks separately. The browser processes inputs locally and does not send them to a server.
+- Open [定姿](https://gizlet.github.io/raymotion/?skin=aria&poses=1) for a pose grid. Choose a group, browse with Up and Down, or shuffle the filtered results. Links accept a pose ID such as [study/dance/swan](https://gizlet.github.io/raymotion/?skin=aria&pose=study/dance/swan).
+- The atlas offers five projections for each of the 55 included motions. It also accepts a local landmark JSON file or a previous self-contained atlas HTML. Match local PNG or WebP references by file name. Save corrected 2D landmarks separately. The browser processes inputs locally and does not send them to a server.
 
-All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. Only the mech requires WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
+When a local atlas uses the naming pattern `set_P001_front`, Studio groups its front, diagonal, side, high and low views into single-frame clips. These entries are marked 推算. Check occluded limbs, depth and the A/B assignments for pairs. Upper-body references use a neutral stance below the waist. Importing an atlas adds new clip IDs without replacing edited clips. Motion exports include these derived 3D poses and omit photos and 2D landmarks.
+
+All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. The mech, industrial robots and singer require WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
 
 ## Add RayMotion to a game
 
@@ -69,7 +77,7 @@ cargo run --locked --example controls
 cargo run --locked --example controls -- --list
 ```
 
-Open `docs/index.html` directly in a browser. GitHub Pages serves the checked-in `docs` directory from main. Rebuild it after changes to the editor or its animation packs. The public build uses only `data/motions.json` and `data/fight.json`. It does not need any image files. Keep personal reference libraries outside this repository.
+Open `docs/index.html` directly in a browser. GitHub Pages serves the checked-in `docs` directory from main. Rebuild it after changes to the editor or its animation packs. The public build uses `data/motions.json`, `data/fight.json` and `src/studies.js`. It does not need any image files. Keep personal reference libraries outside this repository.
 
 Use `node tools/export-glb.js my-pack.json actor.glb` to export a motion pack with the polar white mech and baked animation. The Studio preview and GLB exporter use the same armour geometry and joint transforms. Select a finish in Studio to export a different colour scheme. The emission is stored in the model. The halo and moving exhaust are drawn in Studio.
 

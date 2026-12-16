@@ -1,14 +1,15 @@
-// The public bundle is built from two animation packs only. User reference files
+// The public bundle includes two animation packs and the authored studies. User reference files
 // are loaded on demand in the browser or included via an explicit local build.
 import fs from 'node:fs'
 import path from 'node:path'
 import {buildSync} from 'esbuild'
+import {studies} from '../src/studies.js'
 import {validate} from '../src/motion.js'
 const read=p=>fs.readFileSync(p,'utf8'),json=p=>JSON.parse(read('data/'+p+'.json'))
 const base=validate(json('motions')),fight=validate(json('fight'))
 if(JSON.stringify(base.rig)!==JSON.stringify(fight.rig))throw Error('Expected matching rigs')
 const customNames={idle:'格斗待机',step:'移步',guard:'格挡',jab:'直拳',cross:'连拳',kick:'侧踢',upper:'上勾拳',sweep:'低扫',burst:'回旋踢',hurt:'受击',dodge:'闪避',jump:'腾跃',ko:'倒地',victory:'胜利'}
-const pack=validate({...base,clips:[...base.clips,...fight.clips.map(c=>({...c,id:'fight/'+c.id,name:customNames[c.id]||c.name}))]})
+const pack=validate({...base,clips:[...base.clips,...fight.clips.map(c=>({...c,id:'fight/'+c.id,name:customNames[c.id]||c.name})),...studies()]})
 const local=process.argv[2]==='--local'
 const payload={pack,items:{},manual:{},pairs:[],photos:{}}
 if(local){

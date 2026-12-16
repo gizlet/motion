@@ -29,6 +29,10 @@
     <div class="heading"><h2>动作库 <span class="badge" id="total"></span></h2><button id="create" class="icon" title="新建动作" aria-label="新建动作"><i data-icon="plus"></i></button></div>
     <div class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索动作或 ID" aria-label="搜索动作或 ID"><kbd>/</kbd></div>
     <div class="chips" id="categories"><button aria-pressed="true">全部</button><button>基础</button><button>格斗</button><button>定姿</button></div>
+    <div class="row" id="poseNav" hidden>
+      <select id="poseGroup" aria-label="定姿分类"></select>
+      <button class="icon" id="shuffle" title="随机定姿" aria-label="随机定姿"><i data-icon="shuffle"></i></button>
+    </div>
     <div id="items"></div>
     <button id="duplicate"><i data-icon="copy"></i>复制当前动作</button>
   </aside>
@@ -41,12 +45,13 @@
       </div>
       <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
       <div class="lower">
-        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–5"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
+        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–8"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
         <div id="quickSkins" role="group" aria-label="快速换肤" hidden></div>
         <div class="key"><em></em>左侧<i></i>右侧</div>
         <span id="campos"></span>
         <button id="expand" class="icon" title="专注模式 F" aria-label="专注模式"><i data-icon="expand"></i></button>
       </div>
+      <p id="skinWarning" role="alert" hidden></p>
       <p id="nogl" hidden>无法启动 3D 渲染。可在支持 WebGL 2 的浏览器打开，或切换到姿势图谱。</p>
     </section>
     <section class="timeline">
@@ -125,7 +130,11 @@
 <dialog id="help">
   <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
   <h3>切换画风</h3>
-  <p>点击画面左下角「换肤」，或用数字键 1 至 5 切换水墨、极简、霓虹、机甲和骨架，当前动作与镜头保持不变。前面三款根据三维关节实时绘制，机甲使用 WebGL 2，可在「机甲配色」中切换夜隼、极地白、曜石黑、落日橙。当前浏览器会记住皮肤选择。</p>
+  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 星律。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
+  <p>机甲、G1、Tesla 和星律需要 WebGL 2。机甲有夜隼、极地白、曜石黑、落日橙四种配色。星律是原创成年女歌手。G1 和 Tesla 分别参考宇树 G1、特斯拉 Optimus Gen 2 的外观，均为独立创作的非官方习作，与品牌方无隶属或代言关系。</p>
+  <h3>定姿库</h3>
+  <p>点「定姿」按类型浏览，用上下方向键依次查看，或点交叉箭头在当前分类中随机选姿势。可按名称或编号搜索。点「姿势图谱」导入本地图谱后，识别出的定姿会加入动作库。同组镜头只算一个姿势，双人分别列出 A 和 B。</p>
+  <p>标为「推算」的姿势由二维关节估算。遮挡、景深和双人分配可能需要校正，半身图没有拍到的腿会用默认姿势补足。可用「复制当前动作」另存修改。</p>
   <h3>调整姿势</h3>
   <p>拖动画面旋转镜头，滚轮缩放。点击或拖动关节，或在右侧选择关节调整坐标。手腕和脚踝会带动肘、膝弯曲，拖动骨盆可移动全身。脚踝锁定只作用于有足部目标的帧。</p>
   <h3>制作动作</h3>

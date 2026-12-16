@@ -3,7 +3,7 @@ import {
   SphereGeometry, TorusGeometry, Vector3
 } from 'three'
 import { sample, validate } from './motion.js'
-import { Runner } from './avatar.js'
+import { isCharacter, Runner } from './avatar.js'
 
 // The same binary layout is used by Studio and by the command-line exporter.
 export function encodeGlb(pack,finish=0) {
@@ -135,8 +135,9 @@ export function encodeGlb(pack,finish=0) {
     ]
   }
   const isStick = Object.hasOwn(stickColors, finish)
-  const runner = isStick ? null : new Runner(new Group())
-  if (runner) {
+  const key = isCharacter(finish) ? finish : 'robot'
+  const runner = isStick ? null : new Runner(new Group(), key)
+  if (runner && key === 'robot') {
     // Numeric 3 remains the pearl fallback used by the bare skeleton.
     const index = finish === 1 || finish === 2 ? finish : 0
     runner.finish(finish === 'falcon' ? 3 : index)
@@ -165,27 +166,42 @@ export function encodeGlb(pack,finish=0) {
     }
     return material
   })
-  const batches = doc.materials.map(() => ({
-    position: [], normal: [], joints: [], weights: [], indices: []
-  }))
+  // Keep each primitive within raylib's 16-bit index range. Different
+  // primitives can reuse a material when many parts share the same finish.
+  const batchFor = material => ({ material, position: [], normal: [], joints: [], weights: [], indices: [] })
+  const batches = doc.materials.map((_, i) => batchFor(i))
+  const active = batches.slice()
   function part(geo, material, bone, skin) {
-    const batch = batches[material], start = batch.position.length / 3
-    if (start + geo.attributes.position.count > 65535) throw new Error('GLB index range exceeded')
-    if (geo.index) {
-      for (const i of geo.index.array) batch.indices.push(start + i)
-    } else {
-      for (let i = 0; i < geo.attributes.position.count; i++) batch.indices.push(start + i)
-    }
-    if (geo.attributes.color) {
-      batch.color ??= []
-      batch.color.push(...geo.attributes.color.array)
-    }
-    batch.position.push(...geo.attributes.position.array)
-    batch.normal.push(...geo.attributes.normal.array)
-    for (let i = 0; i < geo.attributes.position.count; i++) {
-      const [end, w] = skin?.(i) ?? [0, 0]
-      batch.joints.push(bone, end, 0, 0)
-      batch.weights.push(1 - w, w, 0, 0)
+    const { position, normal, color } = geo.attributes
+    const indices = geo.index?.array
+    const limit = 65535
+    const expanded = position.count > limit
+    const count = expanded && indices ? indices.length : position.count
+    for (let first = 0; first < count; first += limit) {
+      const size = Math.min(limit, count - first)
+      let batch = active[material]
+      if (batch.position.length / 3 + size > limit) {
+        batch = active[material] = batchFor(material)
+        batches.push(batch)
+      }
+      const start = batch.position.length / 3
+      if (indices && !expanded) {
+        for (const i of indices) batch.indices.push(start + i)
+      } else {
+        for (let i = 0; i < size; i++) batch.indices.push(start + i)
+      }
+      if (color) batch.color ??= []
+      // Expand only an oversized source mesh, in whole triangles. Ordinary
+      // indexed pieces retain their shared vertices and original order.
+      for (let k = first; k < first + size; k++) {
+        const i = expanded && indices ? indices[k] : k
+        batch.position.push(position.getX(i), position.getY(i), position.getZ(i))
+        batch.normal.push(normal.getX(i), normal.getY(i), normal.getZ(i))
+        if (color) batch.color.push(color.getX(i), color.getY(i), color.getZ(i))
+        const [end, w] = skin?.(i) ?? [0, 0]
+        batch.joints.push(bone, end, 0, 0)
+        batch.weights.push(1 - w, w, 0, 0)
+      }
     }
     geo.dispose()
   }
@@ -229,20 +245,20 @@ export function encodeGlb(pack,finish=0) {
   }
 
   if (isStick) stickFigure({ finish, rest, parents, lengths, part, oval, loft, clips })
-  const armorPose = runner && bindRunner(runner, rest, bind, part)
+  const runnerPose = runner && bindRunner(runner, rest, bind, part)
   // The rigid waist and chest have distinct axes. The helmet can also
   // turn separately from the collar. All other tips inherit the parent.
   const translate = new Set([0, 1, 3, ...branches])
   const inherit = new Set(ends)
-  if (armorPose) {
+  if (runnerPose) {
     translate.add(2)
     inherit.delete(4)
   }
 
-  for (const [material, b] of batches.entries()) {
+  for (const b of batches) {
     if (!b.indices.length) continue
     doc.meshes[0].primitives.push({
-      material,
+      material: b.material,
       attributes: {
         POSITION: accessor(b.position, 'VEC3', 5126, true, 34962),
         NORMAL: accessor(b.normal, 'VEC3', 5126, false, 34962),
@@ -288,8 +304,8 @@ export function encodeGlb(pack,finish=0) {
     for (const t of coarse) append(t, at(t))
     const world = []
     for (const p of poses) {
-      if (armorPose) {
-        world.push(armorPose(p))
+      if (runnerPose) {
+        world.push(runnerPose(p))
         continue
       }
       const rotations = orient(p, world.at(-1) ?? bind)
@@ -307,7 +323,7 @@ export function encodeGlb(pack,finish=0) {
     }
     // Parallel transport around a closed path can accumulate twist. Distribute
     // that roll about local Y, preserving the direction of each outgoing link.
-    if (!armorPose && clip.loop) for (const i of links) {
+    if (!runnerPose && clip.loop) for (const i of links) {
       const q = world.at(-1)[i].clone().invert().multiply(world[0][i])
       const angle = 2 * Math.atan2(q.y * (q.w < 0 ? -1 : 1), Math.abs(q.w))
       for (const [k, qs] of world.entries()) {
@@ -363,6 +379,27 @@ export function encodeGlb(pack,finish=0) {
   return result
 }
 
+// At the pinched end of a cloth panel, coincident vertices can leave a
+// zero normal. Reuse a neighbour from the same face and preserve its winding.
+function repairNormals(geo) {
+  const normal = geo.attributes.normal
+  const valid = i => {
+    const d = normal.getX(i) ** 2 + normal.getY(i) ** 2 + normal.getZ(i) ** 2
+    return Math.abs(d - 1) < 1e-5
+  }
+  const missing = new Set()
+  for (let i = 0; i < normal.count; i++) if (!valid(i)) missing.add(i)
+  if (!missing.size) return
+  const indices = geo.index?.array
+  for (let j = 0; j < (indices?.length ?? normal.count) && missing.size; j += 3) {
+    const face = [0, 1, 2].map(k => indices ? indices[j + k] : j + k)
+    const good = face.find(valid)
+    if (good === undefined) continue
+    for (const i of face) if (missing.delete(i)) normal.copyAt(i, normal, good)
+  }
+  for (const i of missing) normal.setXYZ(i, 0, 1, 0)
+}
+
 // The preview's local plate axes differ from the skeleton's bind axes. Bake
 // those transforms into the vertices once, then animate each joint by the
 // change in the corresponding group rotation relative to the T pose.
@@ -383,6 +420,7 @@ function bindRunner(runner, rest, bind, part) {
     group.traverse(mesh => {
       if (!mesh.isMesh) return
       const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
+      repairNormals(geo)
       const material = materials.indexOf(mesh.material)
       if (material < 0) throw new Error('Unregistered Runner material')
       // The waist rotates about p0 in Studio. Its Y axis points from p0

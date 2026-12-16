@@ -172,7 +172,7 @@ function convert(data) {
   return [...categories.values()]
 }
 
-export function initAtlas({items={},manual={},pairs=[],photos={},pack,tip,apply}) {
+export function initAtlas({items={},manual={},pairs=[],photos={},pack,tip,apply,addPoses}) {
   const library=builtins(pack)
   const canvas=$('source'), ctx=canvas.getContext('2d')
   const series=$('series'), person=$('person'), point=$('point'), list=$('sheets')
@@ -393,11 +393,17 @@ export function initAtlas({items={},manual={},pairs=[],photos={},pack,tip,apply}
       if(!file)return
       try{
         check(file.size<96*1024*1024)
-        const entries=convert(readPayload(await file.text()))
+        const data=readPayload(await file.text())
+        const entries=convert(data)
         const index=library.length
         addSeries(entries,true)
         series.value=String(index);series.onchange()
-        tip('已在本机载入 '+entries.reduce((n,g)=>n+g.groups.length,0)+' 个姿势。')
+        let note=''
+        try{
+          const n=addPoses?.(data)
+          if(n)note='，定姿新增 '+n+' 项'
+        }catch{note='，其中部分标注无法转换为三维定姿'}
+        tip('已在本机载入 '+entries.reduce((n,g)=>n+g.groups.length,0)+' 组姿势'+note+'。')
       }catch{tip('未能载入图谱。请选择二维关节 JSON 或含图谱数据的单文件 HTML。')}
     }
   }

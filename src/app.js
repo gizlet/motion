@@ -1,5 +1,7 @@
 import {Stage} from './stage.js'
 import {rig,legs,clamp,unit,mul,add,sub,reach,validate,mirror,poseAt,blend,sample,solve,fromPoints} from './motion.js'
+import {poseBank} from './pose-bank.js'
+import {poseFilter} from './pose-filter.js'
 import {initAtlas} from './atlas.js'
 import {icons,icon} from './icons.js'
 import {encodeGlb} from './glb.js'
@@ -14,7 +16,7 @@ const btn=(parent,title,call)=>{const b=document.createElement('button');b.textC
 const on=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
 const hit=(id,fn)=>$(id).onclick=fn
 const deep=structuredClone
-const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–5 换肤'
+const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–8 换肤'
 $('message').textContent=hint
 let msgId=0
 function tip(s){
@@ -33,6 +35,27 @@ function indexClips(){
   history=histories.get(clip)
 }
 indexClips()
+// Add the library once, independently from the five camera projections in
+// the atlas. Re-reading an atlas must not replace edits or duplicate actions.
+function appendLocal(source,manual,pairs){
+ if(!source||!Object.keys(source).length)return 0
+ const ids=new Set(clips.map(c=>c.id))
+ // The standalone 2D exporter marks corrected view IDs in an array. In a
+ // bundled atlas, each ID points to a record with its own points and label.
+ const edits=Array.isArray(manual)
+   ?Object.fromEntries(manual.filter(k=>typeof k==='string'&&source[k]?.[0]).map(k=>[k,{points:source[k][0]}]))
+   :manual
+ const additions=poseBank(source,edits,pairs).filter(c=>!ids.has(c.id))
+ if(!additions.length)return 0
+ validate({version:1,rig:rigData,clips:additions})
+ for(const c of additions){
+   clips.push(c)
+   histories.set(c,[])
+   baseline.set(c,deep(c))
+ }
+ return additions.length
+}
+try{appendLocal(items,manual,pairs)}catch{tip('本地标注无法转换为定姿，仍可浏览原图谱。')}
 try{stage=new Stage($('canvas'))}catch(err){console.warn(err);$('nogl').hidden=false}
 const download=(name,data)=>{
  const model=data instanceof Uint8Array
@@ -63,10 +86,17 @@ function miniature(c){
 }
 const buckets=['','基础','格斗','定姿']
 function bucket(c){return c.frames.length===1?3:c.id.startsWith('fight/')?2:1}
+const filterPoses=poseFilter($('poseGroup'),()=>filter(3))
+const miniatures=new WeakMap()
+let visibleClips=[]
 function list(focus=false){
  const node=$('items'),scroll=node.scrollTop,sx=node.scrollLeft
  const search=$('search').value.trim().toLowerCase()
- const matches=clips.filter(c=>(!category||bucket(c)===category)&&(c.name+' '+c.id).toLowerCase().includes(search))
+ const accepts=filterPoses(clips,category===3)
+ const matches=clips.filter(c=>(!category||bucket(c)===category)&&accepts(c)&&(c.name+' '+c.id).toLowerCase().includes(search))
+ visibleClips=matches
+ $('shuffle').disabled=!matches.length||(matches.length===1&&matches[0]===clip)
+ node.classList.toggle('poseTiles',category===3)
  node.replaceChildren()
  if(!matches.length)node.textContent='没有匹配的动作'
  for(const k of [1,2,3]){
@@ -77,24 +107,43 @@ function list(focus=false){
   }
   for(const c of group){
    const b=btn(node,'',()=>openClip(c))
-   b.innerHTML=miniature(c)+'<span></span><small></small>'
+   if(!miniatures.has(c))miniatures.set(c,miniature(c))
+   b.innerHTML=miniatures.get(c)+'<span></span><small></small>'
    const title=b.querySelector('span')
    title.textContent=c.name
    const id=document.createElement('small');id.textContent=c.id;title.append(id)
-   b.querySelector(':scope>small').textContent=c.frames.length===1?'姿势':+c.duration.toFixed(2)+'s'
+   b.querySelector(':scope>small').textContent=c.frames.length===1?(c.id.startsWith('atlas/')?'推算':'姿势'):+c.duration.toFixed(2)+'s'
    b.dataset.clip=c.id;b.title=c.name+' · '+c.id
    on(b,c===clip)
   }
  }
- $('total').textContent=String(clips.length)
+ $('total').textContent=String(category||search?matches.length:clips.length)
  node.scrollTop=scroll;node.scrollLeft=sx
  if(focus){
   const active=node.querySelector('[aria-pressed=true]')
-  if(active){if(node.scrollWidth>node.clientWidth)node.scrollLeft=active.offsetLeft-node.offsetLeft
-  else node.scrollTop=active.offsetTop-node.offsetTop}
+  if(active){
+    const horizontal=node.scrollWidth>node.clientWidth
+    if(horizontal)node.scrollLeft=active.offsetLeft-(node.clientWidth-active.offsetWidth)/2
+    else node.scrollTop=active.offsetTop-(node.clientHeight-active.offsetHeight)/2
+  }
  }
 }
+function visitPose(i){
+ if(!visibleClips.length)return
+ openClip(visibleClips[i])
+ const shelf=$('items'),b=shelf.querySelector('[aria-pressed=true]')
+ if(!b)return
+ const box=shelf.getBoundingClientRect(),r=b.getBoundingClientRect()
+ if(r.top<box.top||r.bottom>box.bottom)shelf.scrollTop+=(r.top+r.bottom-box.top-box.bottom)/2
+ if(r.left<box.left||r.right>box.right)shelf.scrollLeft+=(r.left+r.right-box.left-box.right)/2
+}
+hit('shuffle',()=>{
+ const current=visibleClips.indexOf(clip),range=visibleClips.length-(current>=0?1:0)
+ const i=Math.floor(Math.random()*range)
+ visitPose(current>=0&&i>=current?i+1:i)
+})
 function filter(k){
+ if(k!==category)$('poseGroup').value=''
  category=k;Array.from($('categories').children).forEach((b,i)=>on(b,i===k))
  $('items').scrollTop=0;$('items').scrollLeft=0
  list()
@@ -106,7 +155,7 @@ function reveal(){
  filter(0);list(true)
 }
 function indicators(){
- $('clipcode').textContent=clip.id
+ $('clipcode').textContent=clip.id+(clip.id.startsWith('atlas/')?' · 推算':'')
  $('title').textContent=clip.name
  $('duration').value=clip.duration
  $('keys').textContent=clip.frames.length+' 个关键帧'
@@ -136,7 +185,14 @@ function openClip(c){
  stage?.fit(c)
  fade=prev;fadeAt=performance.now()
  pause(c.frames.length===1)
- list();indicators()
+ const row=Array.from($('items').children).find(b=>b.dataset.clip===c.id)
+ if(row){
+   const prev=$('items').querySelector('[aria-pressed=true]')
+   if(prev)on(prev,false)
+   on(row,true)
+   $('shuffle').disabled=visibleClips.length<=1
+ }else list()
+ indicators()
  if(playing===false)fade=null
  refresh()
 }
@@ -212,6 +268,7 @@ function record(){
  const i=keyAt(time)
  if(i>=0){k.time=clip.frames[i].time;clip.frames[i]=k}
  else clip.frames.push(k)
+ miniatures.delete(clip)
  clip.frames.sort((a,b)=>a.time-b.time)
  time=k.time;pause(true);edited=false;fade=null;list();indicators();refresh()
  tip(i>=0?'已更新当前关键帧':'已加入关键帧')
@@ -381,17 +438,50 @@ const portraits={
  chalk:'<path d="M30 47V31" stroke="#fffefa" stroke-width="6"/><circle cx="30" cy="26" r="12" fill="#fffefa"/><path d="M31 24v3m6-3v3" stroke="#172238" stroke-width="2.8"/><path d="m20 14-5-7 6 1 1-6 5 5 4-5v9Z" fill="#ffcb54"/>',
  neon:'<g fill="none" stroke="#41ebff"><path d="M29 46l4-13" stroke-width="5"/><circle cx="34" cy="19" r="13" opacity=".3" stroke-width="7"/><circle cx="34" cy="19" r="13" stroke-width="2.6"/></g><path d="M35 18v4m7-4v4" stroke="#9efaff" stroke-width="2.4"/><path d="M5 30 22 24M11 34l15-7" stroke="#ab76ff" stroke-width="1.7"/>',
  robot:'<path d="M15 23 8 4 23 16 30 9 37 16 52 4 45 23 43 33 30 42 17 33Z" fill="#849bc8"/><path d="M30 10 43 16 37 31 30 39 17 23Z" fill="#475d82"/><path d="m12 13 12 6 6 5 6-5 12-6-7 15-11 4-11-4Z" fill="#081423"/><path d="m16 20 14 5 14-5-4 5-10 4-10-4Z" fill="#37faff"/><path d="m25 31 5 2 5-2-5 8Z" fill="#c5d9eb"/><path d="M27 15h6l-3 6Z" fill="#ff9c40"/>',
- bones:'<g fill="none" stroke-width="3"><path d="M30 39V19" stroke="#ceebfa"/><path d="M30 23l13 6 10-9" stroke="#42edcb"/><path d="M30 23l-13-2-10 9" stroke="#ff8153"/></g><g fill="#ddf3ff"><circle cx="30" cy="11" r="7"/><circle cx="30" cy="23" r="3"/></g><circle cx="43" cy="29" r="3.6" fill="#42edcb"/><circle cx="17" cy="21" r="3.5" fill="#ff8153"/>'
+ bones:'<g fill="none" stroke-width="3"><path d="M30 39V19" stroke="#ceebfa"/><path d="M30 23l13 6 10-9" stroke="#42edcb"/><path d="M30 23l-13-2-10 9" stroke="#ff8153"/></g><g fill="#ddf3ff"><circle cx="30" cy="11" r="7"/><circle cx="30" cy="23" r="3"/></g><circle cx="43" cy="29" r="3.6" fill="#42edcb"/><circle cx="17" cy="21" r="3.5" fill="#ff8153"/>',
+ unitree:`<path fill="#273348" d="M25 29h10l2 6 9 4 4 6H9l6-7 8-3Z"/>
+   <path fill="#cfdaec" d="M9 44q2-7 13-9 6 6 17 0 11 3 12 9"/>
+   <path fill="#8293aa" d="M12 44q4-6 10-9l-3 9m19-9 5 9h8q-3-6-13-9"/>
+   <path fill="#14223a" d="M13 18C13-2 44-4 47 15Q39 15 39 23C38 35 22 36 17 21Z"/>
+   <path fill="#647896" d="M14 14C17 2 31 0 39 5Q26 3 20 13Z"/>
+   <path fill="#06162b" d="M20 15q8-6 21-2 3 1 1 8-3 11-11 11-9 0-11-17Z" stroke="#4bc4ff" stroke-width="1.8"/>
+   <path d="M23 18h16" stroke="#67d4ff" stroke-width="1.6"/><circle cx="34" cy="18" r="1.4" fill="#0b3b74"/>`,
+ optimus:`<path fill="#121723" d="M24 22h13v14H24Z"/>
+   <path fill="#f0f2f8" d="M8 45q2-8 12-10l6-3q4 4 10 0l6 3q10 3 11 10Z"/>
+   <path fill="#858d9d" d="M11 45q1-6 9-10l-4 10m23-10 6 10h7q-3-7-13-10"/>
+   <path fill="#cfd6e0" d="M14 16C14-2 43-4 45 15L39 29Q28 39 18 27Z"/>
+   <path fill="#080d17" d="M22 8Q33 2 42 8C50 16 42 31 36 32 24 33 18 20 22 8Z"/>
+   <path fill="#354357" d="M23 10q4-6 15-3-11 2-13 12Z"/><path d="m26 10 5-2" stroke="#94a5bd" stroke-width="1"/>
+   <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`,
+ aria:`<path fill="#3f316f" d="M12 36C8 9 20 2 32 4c12 0 18 8 15 30l-3 5-8 1-9-6-4 4Z"/>
+   <path fill="#7964d4" d="M7 45q5-9 18-10l10-1q10 2 17 11Z"/><path fill="#ffd8bf" d="M27 29h8v9l-5 4-5-4Z"/>
+   <path fill="#ffddc7" d="M20 18q11-8 21-3v9q-2 10-10 10t-11-9Z"/>
+   <path fill="#7962ce" d="M13 35C8 17 15 4 30 4q21-2 17 29l-5 4-2-21-5 6 1-8q-7 7-13 6l4-7q-10 6-5 25Z"/>
+   <path fill="#c6aaff" d="M16 23Q15 4 34 6 19 6 16 23m28-4q-4-9-8-12 8 2 8 12"/>
+   <path stroke="#2c1844" stroke-width="1.8" d="M25 23h3m7 0h3"/>
+   <path stroke="#ce466a" stroke-width="1.15" d="m31 29 3-.5"/>
+   <circle cx="18" cy="24" r="3.9" fill="#342350" stroke="#f9c269" stroke-width="1.4"/>
+   <path d="M18 25q3 7 12 5" stroke="#372353" fill="none" stroke-width="1.5"/>
+   <path fill="#ffcf76" d="m45 3 2 5 5 2-5 2-2 6-2-6-5-2 5-2Z"/><path fill="#69ffed" d="m30 38 3 3-3 3-3-3Z"/>`
 }
 let styleKey='ink',finishIndex=defaultFinish
 const prefKey='raymotion.appearance.v1'
+let warningTimer
+function warnSkin(label){
+ const notice=$('skinWarning')
+ notice.textContent=label+' 需要 WebGL 2。可切换到水墨、极简、霓虹或骨架。'
+ notice.hidden=false
+ clearTimeout(warningTimer)
+ warningTimer=setTimeout(()=>{notice.hidden=true},5200)
+}
 function chooseSkin(key,finish=finishIndex,remember=true){
  const info=skins.find(([k])=>k===key)
  if(!info)return
  try{stage?.setModel(key,finish)}catch{
-   tip('机甲需要 WebGL 2。可使用水墨、极简、霓虹或骨架。')
+   warnSkin(info[1])
    return
  }
+ $('skinWarning').hidden=true
  styleKey=key;finishIndex=finish
  $('suitName').textContent=key==='robot'?finishes[finish].name:info[2]
  $('skinLabel').textContent=key==='robot'?finishes[finish].name:info[1]
@@ -424,7 +514,7 @@ document.addEventListener('pointerdown',dismissSkins)
 document.addEventListener('focusin',dismissSkins)
 for(const [i,[key,label,title]] of skins.entries()){
  const b=btn($('skins'),'',()=>chooseSkin(key))
- b.dataset.skin=key;b.setAttribute('aria-label',label);b.title=title+' · '+(i+1)
+ b.dataset.skin=key;b.setAttribute('aria-label',label);b.setAttribute('aria-keyshortcuts',String(i+1));b.title=title+' · '+(i+1)
  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 60 44" stroke="none">'+portraits[key]+'</svg><span>'+label+'</span>'
  const quick=b.cloneNode(true)
  quick.onclick=()=>{chooseSkin(key);toggleSkins(false);$('skinToggle').focus({preventScroll:true})}
@@ -455,7 +545,11 @@ function focusStage(){
  requestAnimationFrame(refresh)
 }
 hit('expand',focusStage)
-const atlas=initAtlas({items,manual,pairs,photos,pack,tip,apply(f,fresh,name){
+const atlas=initAtlas({items,manual,pairs,photos,pack,tip,addPoses(data){
+ const count=appendLocal(data.poses??data.items,data.manual,data.pairs)
+ if(count){$('search').value='';$('poseGroup').value='';filter(3)}
+ return count
+},apply(f,fresh,name){
  tab('work')
  if(fresh)newClip(f,name)
  else{
@@ -477,20 +571,44 @@ window.onkeydown=e=>{
  if(e.key==='Escape'&&!$('quickSkins').hidden){
    toggleSkins(false);$('skinToggle').focus({preventScroll:true});return
  }
- if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-5]$/.test(e.key)){
+ if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-8]$/.test(e.key)){
    chooseSkin(skins[Number(e.key)-1][0]);toggleSkins(false);return
  }
  if(e.target.matches('input[type=range]'))return
  if(e.key==='f'||e.key==='F'||(e.key==='Escape'&&document.body.classList.contains('focus')))focusStage()
  if(e.key==='/'){e.preventDefault();$('search').focus();return}
  if(e.key===' '){e.preventDefault();$('play').click()}
+ if(category===3&&visibleClips.length&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+   e.preventDefault()
+   const n=visibleClips.length,i=visibleClips.indexOf(clip)
+   const next=i<0?0:(i+n+(e.key==='ArrowDown'?1:-1))%n
+   visitPose(next)
+ }
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-1:1)/60)}
  if(e.key.toLowerCase()==='k'&&!e.ctrlKey&&!e.metaKey)record()
  if(e.key.toLowerCase()==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('undo').click()}
 }
 new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))
-$('message').textContent=hint
-stage?.fit(clip);list();indicators();refresh()
+// A shared character link owns only the initial pose. Changing skins or
+// restoring a saved appearance leaves the active pose and camera untouched.
+const landing=queryStyle===styleKey && stage && ({
+  aria:['P001',2,4,1.14,.92],
+  unitree:['idle',-27,6,1.1,.90],
+  optimus:['idle',-27,6,1.1,.90]
+})[queryStyle]
+const linkedPose=clips.find(c=>c.id===query.get('pose')&&c.frames.length===1)
+const opening=linkedPose||(landing && clips.find(c=>c.id===landing[0]))
+if(opening){
+ clip=opening;history=histories.get(clip);time=0
+ pause(clip.frames.length===1)
+ if(linkedPose)stage?.fit(clip)
+ else{
+   const [,axis,tilt,zoom,lift]=landing
+   Object.assign(stage,{axis,tilt,zoom,lift})
+ }
+}else stage?.fit(clip)
+if(query.get('poses')==='1'||opening?.frames.length===1)filter(3)
+list(!!opening);indicators();refresh()
 let tick=performance.now()
 function update(now){
  const dt=clamp((now-tick)/1000,0,.12)

@@ -102,7 +102,10 @@ export const skins=[
   ['chalk','极简','小王冠 · 极简'],
   ['neon','霓虹','极光 · 霓虹'],
   ['robot','机甲','夜隼 · 机甲'],
-  ['bones','骨架','纯骨架']
+  ['bones','骨架','纯骨架'],
+  ['unitree','G1','宇树 G1 风格'],
+  ['optimus','Tesla','Optimus Gen 2'],
+  ['aria','星律','原创歌手 · 星律']
 ]
 
 export function drawStick(ctx,skin,p,u,t,pace,dir,ground){
