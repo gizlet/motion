@@ -56,11 +56,26 @@ try{
    await tap('ArrowDown');await expect('#clip','格斗待机')
    await tap('KeyU');await expect('#rate','0.5×')
    await tap('KeyI');await expect('#skinName','骨架')
-   await tap('KeyO');await f.locator('#looks').waitFor()
-   await tap('ArrowUp');await f.locator('#looks [data-skin="anatomy"].cursor').waitFor()
-   await tap('Space');await expect('#skinName','男骨')
-   await tap('KeyO');await tap('ArrowRight');await tap('Backspace');await expect('#skinName','男骨')
-   await tap('KeyO');await tap('ArrowDown');await tap('Space');await expect('#skinName','骨架')
+   // Wait for each menu state before issuing another command. With software
+   // WebGL, compiling the first skeleton can span several input polls.
+   const focus=async(key,id)=>{
+     await tap(key)
+     await f.locator('#looks [data-skin="'+id+'"].cursor').waitFor()
+   }
+   const closePicker=async(key,skin)=>{
+     await tap(key)
+     await f.locator('#looks').waitFor({state:'hidden'})
+     await expect('#skinName',skin)
+   }
+   await focus('KeyO','bones')
+   await focus('ArrowUp','anatomy')
+   await closePicker('Space','男骨')
+   await focus('KeyO','anatomy')
+   await focus('ArrowRight','anatomy-female')
+   await closePicker('Backspace','男骨')
+   await focus('KeyO','anatomy')
+   await focus('ArrowDown','bones')
+   await closePicker('Space','骨架')
    await tap('Space');await expect('#toggleLabel','播放')
    await tap('Space');await expect('#toggleLabel','暂停')
    if(hosted){
