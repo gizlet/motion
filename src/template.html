@@ -40,15 +40,18 @@
     <section class="screen" id="scene" data-skin="ink">
       <canvas id="canvas" aria-label="三维角色，拖动空白处旋转，拖动关节摆姿"></canvas>
       <div class="upper">
-        <div class="stamp"><div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div><small id="clipcode"></small></div>
+        <div class="stamp">
+          <div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div>
+          <small id="clipcode"></small>
+          <div id="anatomyTools" hidden>
+            <select id="region" aria-label="骨骼观察部位">
+              <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
+              <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
+            </select>
+            <button id="joints" aria-pressed="false" title="叠加全身 21 个动作控制点"><i data-icon="joint"></i>控制点</button>
+          </div>
+        </div>
         <div class="camera" id="camera"><button>正面</button><button>斜侧</button><button>侧面</button><button class="icon" title="复位镜头" aria-label="复位镜头"><i data-icon="focus"></i></button></div>
-      </div>
-      <div id="anatomyTools" hidden>
-        <select id="region" aria-label="骨骼观察部位">
-          <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
-          <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
-        </select>
-        <button id="joints" aria-pressed="false" title="叠加全身 21 个动作控制点"><i data-icon="joint"></i>控制点</button>
       </div>
       <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
       <div class="lower">
