@@ -1,0 +1,17 @@
+# Compatibility entry point for existing raymotion Git dependencies.
+[package]
+name = "raymotion"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[features]
+default = ["builtin"]
+builtin = ["motion/builtin"]
+gizlet-os = ["motion/gizlet-os"]
+
+[dependencies]
+motion = { path = "../..", default-features = false, features = ["raylib"] }

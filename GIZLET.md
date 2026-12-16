@@ -1,0 +1,78 @@
+# Motion gallery
+
+Motion is a foreground Gizlet app for studying movement on a 21-joint rig. The native viewer in `gallery/` and the browser package use the same seven basic clips, fourteen combat clips and ten held poses. A first launch opens `base/run`. The native viewer works offline after installation and restores the last clip, skin, view angle and speed from `GIZLET_SAVE_DIR/gallery.json` when launched with a profile. Set `GIZLET_LANG=en` for English or `GIZLET_LANG=zh-CN` for Simplified Chinese in the native viewer.
+
+## Controls
+
+The app uses [gizlet/device-input](https://github.com/gizlet/device-input) in the native gallery and the web player. The host applies the user's controller mapping.
+
+| Input | Action |
+| --- | --- |
+| Left / right | Previous / next motion |
+| Up / down | Select a group |
+| A | Pause, resume, replay or advance a held pose |
+| B | Exit the native viewer or return to the default web view |
+| X | Cycle ink, rig and neon |
+| Y | Cycle playback speed between 1×, 0.5×, 0.25× and 2× |
+| L1 / R1 | Orbit left / right |
+| L2 / R2 | Step through the animation in 1/60 s increments |
+
+## Native development
+
+Use Bash, stable Rust 1.88+, CMake, libclang and a C compiler. On macOS install the Xcode command line tools. On Windows run the scripts from Git Bash with the MSVC C++ tools and LLVM installed. Set `LIBCLANG_PATH` to the LLVM bin directory if needed.
+
+```sh
+./scripts/dev.sh build
+./scripts/dev.sh test
+./scripts/dev.sh run
+./scripts/dev.sh run --screenshot "$PWD/preview.png" fight/kick neon 640x480
+```
+
+The native dependencies live in `gallery/Cargo.toml` so a game can use the root Rust SDK without graphics or input dependencies. Desktop builds use bundled raylib. The handheld links Gizlet Runtime 1 and reads evdev through the mapped input crate.
+
+## Browser player
+
+Use Node.js with npm. Build the main pages before packaging if the source animation data changes. The package entry is HTML with JavaScript, Canvas and WebGL. Gizlet uses the target label `wasm32-unknown-emscripten` for browser packages. The viewer needs no WebAssembly binary or Emscripten toolchain.
+
+```sh
+npm ci
+npm run build
+./scripts/dev.sh web
+# Point to a local checkout of gizlet/device-input.
+export GIZLET_INPUT_WEB=/path/to/device-input/web/src
+# Make Playwright available to Node and install its Chromium, or use CHROME_CHANNEL=chrome.
+./scripts/dev.sh test-web
+```
+
+The browser test serves `dist/web/` with the real input bridge at `/sdk/input/1.js`. It exercises both a standalone page and a sandboxed host under a prefixed path. To open the full gallery without a host, use `docs/index.html`. The browser package and the full gallery have separate entry points.
+
+## Build local cartridges
+
+Use Python 3.11+ with `tomllib`. Set `PYTHON` to a suitable interpreter when needed. Install each Rust target with `rustup target add TARGET`. Run only the relevant commands for your build host.
+
+```sh
+# Gizlet OS (ARM64). Install Zig and build the Runtime 1 library in gizlet/os
+# with bazel build --config=r36s //runtime:raylib.
+export GIZLET_RAYLIB_LIB=/path/to/directory/containing/libraylib.so
+./scripts/dev.sh package
+
+# macOS, with both Apple silicon and Intel Rust targets
+./scripts/dev.sh package aarch64-apple-darwin x86_64-apple-darwin
+
+# Windows x64 on Windows with Visual Studio C++ and LLVM
+./scripts/dev.sh package x86_64-pc-windows-msvc
+
+# Browser package on any build host with the JS prerequisites
+./scripts/dev.sh package wasm32-unknown-emscripten
+
+# Check every local package at the current version
+./scripts/dev.sh check
+```
+
+Cross-building Windows from another OS requires a configured MSVC cross environment including a Windows SDK, CRT, clang-cl, Ninja, bindgen headers, linker search paths, `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER` and `CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc`. The packer wraps the provided CMake toolchain to link the static CRT.
+
+Each package under `dist/` contains the entry, icon, license notices, a manifest from `gizlet.toml` and SHA-256 checksums. The packer checks the manifest, target format and checksums before replacing a package. The commands build locally and never upload. Confirm launch, controls, saving and exit on the destination system separately. The initial distribution was smoke-tested on macOS with Apple silicon and Rosetta. Windows x64 and Gizlet OS packages were cross-compiled and require on-device testing.
+
+## Artwork
+
+Run `node store/art.mjs` with Playwright and Chrome to regenerate the original icon, cover and translucent cartridge pattern. The cover samples the gallery's runner and shares the ink brush and mountain renderer. Run `./store/screenshots.sh` from a desktop with a graphics context to regenerate three 1024×768 native screenshots. The viewer uses the fonts and dependencies credited in `gallery/notices/` and `notices/`.

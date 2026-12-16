@@ -1,20 +1,32 @@
 {
-  "name": "raymotion-studio",
+  "name": "@gizlet/motion",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "RayMotion Studio · an offline-capable 3D keyframe editor for games",
+  "description": "Motion · 21-joint animation playback and a browser editor",
   "exports": {
-    ".": "./src/motion.js",
-    "./catalog": "./src/catalog.js"
+    ".": "./docs/motion.mjs",
+    "./core": "./src/motion.js",
+    "./catalog": "./src/catalog.js",
+    "./ink": "./docs/ink.mjs"
   },
   "scripts": {
-    "build": "node tools/build.js",
+    "build": "node tools/build.js && node tools/build-gallery.js && npm run build:sdk",
     "test": "node --test tests/*.test.js",
-    "glb": "node tools/export-glb.js"
+    "glb": "node tools/export-glb.js",
+    "build:sdk": "node sdk/build.js",
+    "test:parity": "node --test tests/sdk-parity.mjs"
   },
   "devDependencies": {
     "three": "0.180.0",
     "esbuild": "0.25.10"
-  }
+  },
+  "files": [
+    "docs/motion.mjs",
+    "docs/ink.mjs",
+    "src/motion.js",
+    "src/catalog.js",
+    "sdk/README.md",
+    "FORMAT.md"
+  ]
 }

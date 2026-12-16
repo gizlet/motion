@@ -1,0 +1,87 @@
+id = "io.gizlet.motion"
+name = "Motion"
+version = "0.1.0"
+kind = "app"
+category = "app"
+subcategories = ["learning", "developer"]
+runtime = 1
+description = "Slow down a sprint, pause a kick, then turn the figure to study its balance. Explore 31 movements and poses on a shared 21-joint rig."
+color = "#D8432B"
+icon = "store/icon.png"
+cover = "store/cover.jpg"
+pattern = "store/pattern.png"
+screenshots = [
+    "store/screenshots/run.png",
+    "store/screenshots/kick.png",
+    "store/screenshots/split.png",
+]
+
+[names]
+zh-CN = "Motion 动作馆"
+
+[descriptions]
+zh-CN = "放慢奔跑，在抬腿的一瞬停下，再转到侧面看重心。用同一副 21 关节骨架观察 31 组动作与定姿。"
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[[controls]]
+button = "dpad"
+action = "Left and right switch moves. Up and down switch groups."
+actions = { zh-CN = "左右切换动作，上下切换分类" }
+
+[[controls]]
+button = "a"
+action = "Play, pause, replay or advance a still pose"
+actions = { zh-CN = "播放、暂停、重播或切到下个定姿" }
+
+[[controls]]
+button = "b"
+action = "Go back or exit"
+actions = { zh-CN = "返回或退出" }
+
+[[controls]]
+button = "x"
+action = "Change the figure"
+actions = { zh-CN = "切换形象" }
+
+[[controls]]
+button = "y"
+action = "Change playback speed"
+actions = { zh-CN = "切换播放速度" }
+
+[[controls]]
+button = "l"
+action = "L1 rotates the view left. L2 steps back a frame."
+actions = { zh-CN = "L1 向左转动视角，L2 后退一帧" }
+
+[[controls]]
+button = "r"
+action = "R1 rotates the view right. R2 advances one frame."
+actions = { zh-CN = "R1 向右转动视角，R2 前进一帧" }
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/motion-gallery"
+
+[[packages]]
+target = "wasm32-unknown-emscripten"
+tier = "full"
+entry = "index.html"
+
+[[packages]]
+target = "aarch64-apple-darwin"
+tier = "full"
+entry = "bin/motion-gallery"
+
+[[packages]]
+target = "x86_64-apple-darwin"
+tier = "full"
+entry = "bin/motion-gallery"
+
+[[packages]]
+target = "x86_64-pc-windows-msvc"
+tier = "full"
+entry = "bin/motion-gallery.exe"

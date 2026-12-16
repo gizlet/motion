@@ -17,7 +17,7 @@ const btn=(parent,title,call)=>{const b=document.createElement('button');b.textC
 const on=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
 const hit=(id,fn)=>$(id).onclick=fn
 const deep=structuredClone
-const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–8 换肤'
+const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–9 换肤'
 $('message').textContent=hint
 let msgId=0
 function tip(s){
@@ -25,7 +25,7 @@ function tip(s){
  clearTimeout(msgId)
  msgId=setTimeout(()=>{$('message').className='';$('message').textContent=hint},4500)
 }
-let clips=validate(deep(pack)).clips,sourceRig=pack.rig,rigData=sourceRig,clip=clips[2]
+let clips=validate(deep(pack)).clips,sourceRig=pack.rig,rigData=sourceRig,clip=clips.find(c=>c.id==='run')??clips[0]
 let time=.065,playing=true,select=0,speed=1,ghost=false,lock=true,stage=null,drag=null,pose,edited=false
 let picked=false
 let history=[],fade=null,fadeAt=0,mode='work',motionId=0,category=0
@@ -319,7 +319,8 @@ $('region').onchange=()=>{
  stage.region=$('region').value
  if(/^https?:$/.test(location.protocol)){
     const url=new URL(location.href)
-    url.searchParams.set('skin','anatomy')
+    url.searchParams.set('skin',modelKey(styleKey,profile))
+    url.searchParams.set('sex',profile)
     if(stage.region==='all')url.searchParams.delete('part')
     else url.searchParams.set('part',stage.region)
     window.history.replaceState(window.history.state,'',url)
@@ -415,7 +416,7 @@ hit('mesh',()=>{
  if(clips.reduce((n,c)=>n+c.duration*60+c.frames.length,0)>48000)return tip('动画时长过长，请先导出 JSON 并使用仓库中的 GLB 导出工具。')
  try{
   const bytes=encodeGlb({version:1,rig:sourceRig,clips},face)
-  const file=styleKey==='anatomy'?'raymotion-'+profile+'.glb':'raymotion.glb'
+  const file=styleKey==='anatomy'?'motion-'+profile+'.glb':'motion.glb'
   download(file,bytes)
   tip('已导出带骨骼的 GLB，包含 '+clips.length+' 个动作。')
  }catch{tip('导出失败，请检查关键帧间距或先导出 JSON。')}
@@ -474,14 +475,18 @@ const portraits={
    <path fill="#080d17" d="M22 8Q33 2 42 8C50 16 42 31 36 32 24 33 18 20 22 8Z"/>
    <path fill="#354357" d="M23 10q4-6 15-3-11 2-13 12Z"/><path d="m26 10 5-2" stroke="#94a5bd" stroke-width="1"/>
    <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`,
- anatomy:`<path fill="#eee9df" d="M19 9Q23 3 31 3T43 10Q46 18 42 22L41 26 36 28 35 32H25L24 28 19 26 19 22Q15 16 19 9Z"/>
-   <path fill="#374758" d="M21 17Q23 14 28 17Q30 19 28 22Q23 24 21 21ZM32 17Q39 13 40 18L39 22Q33 24 32 21ZM30 21 33 26H28Z"/>
-   <path fill="none" d="M21 28Q21 36 29 36Q38 37 40 28M30 36V44M23 38 11 41M37 38 49 41" stroke="#d8d4cd" stroke-width="3"/>
-   <path stroke="#90897e" stroke-width="1" d="M26 29H35M28 28V31M31 28V31M33 28V31"/>`
+ anatomy:`<path fill="#f3ebde" d="M19 8Q23 2 31 2T43 10Q46 18 42 22L41 26 36 28 35 32H25L24 28 19 26 19 22Q15 16 19 8Z"/>
+   <path fill="#314255" d="M21 16Q23 14 28 17Q30 19 28 22Q23 24 21 21ZM32 17Q39 13 40 18L39 22Q33 24 32 21ZM30 21 33 26H28Z"/>
+   <path fill="none" d="M21 27 24 35H36L40 27M30 36V44M26 39 8 41M34 39 52 41" stroke="#d8d4cd" stroke-width="3"/>
+   <path stroke="#90897e" stroke-width="1" d="M25 29H35M28 28V31M31 28V31M33 28V31"/>`,
+ 'anatomy-female':`<path fill="#ffefdf" d="M30 3C20 3 15 10 18 20L21 25 25 27 26 31H34L35 27 39 25 42 20C45 10 40 3 30 3Z"/>
+   <g fill="#4b344b"><ellipse cx="24.7" cy="18" rx="3.8" ry="4.1"/><ellipse cx="35.3" cy="18" rx="3.8" ry="4.1"/><path d="M30 21 32.4 25H27.6Z"/></g>
+   <path d="M21 25Q30 44 39 25M30 35V44M13 43Q18 39 26 39M47 43Q42 39 34 39" stroke="#edd5cd" stroke-width="2.6" fill="none"/>
+   <path d="M26 28H34M28 27V30M30 27V30M32 27V30" stroke="#b08c88" stroke-width="1"/>`
 }
 let styleKey='ink',finishIndex=defaultFinish,profile='male',compare=false
 const modelKey=(key,sex)=>key==='anatomy'&&sex==='female'?femaleModel:key
-const prefKey='raymotion.appearance.v1'
+const prefKey='motion.appearance.v1'
 let warningTimer
 function warnSkin(label){
  const notice=$('skinWarning')
@@ -490,10 +495,16 @@ function warnSkin(label){
  clearTimeout(warningTimer)
  warningTimer=setTimeout(()=>{notice.hidden=true},5200)
 }
+// Direct cards exit comparison. Within comparison, selecting a side keeps both visible.
+function selectCard(key){
+ chooseSkin(key,finishIndex,true,key===femaleModel?'female':'male',false)
+}
 function chooseSkin(key,finish=finishIndex,remember=true,sex=profile,dual=compare){
- const info=skins.find(([k])=>k===key)
- if(!info)return
+ if(key===femaleModel){key='anatomy';sex='female'}
  const nextModel=modelKey(key,sex)
+ const info=skins.find(([k])=>k===nextModel)
+ if(!info)return
+ dual=dual&&key==='anatomy'
  try{stage?.setModel(nextModel,finish,dual)}catch{
    warnSkin(info[1])
    return
@@ -513,16 +524,16 @@ function chooseSkin(key,finish=finishIndex,remember=true,sex=profile,dual=compar
  $('suitName').textContent=skeleton?sexLabel+'骨骼':key==='robot'?finishes[finish].name:info[2]
  $('skinLabel').textContent=key==='robot'?finishes[finish].name:info[1]
  for(const group of [$('skins'),$('quickSkins')]){
-   for(const b of group.children)on(b,b.dataset.skin===key)
+   for(const b of group.children)on(b,b.dataset.skin===nextModel)
  }
  $('finishes').hidden=key!=='robot'
  $('anatomyTools').hidden=key!=='anatomy'
  Array.from($('finishes').querySelectorAll('button')).forEach((b,i)=>on(b,i===finish))
  if(remember){
-   try{localStorage.setItem(prefKey,JSON.stringify({key,finish,sex:profile}))}catch{}
+   try{localStorage.setItem(prefKey,JSON.stringify({key:nextModel,finish,sex:profile}))}catch{}
    const url=new URL(location.href)
    if((skeleton||url.searchParams.has('skin'))&&/^https?:$/.test(url.protocol)){
-     url.searchParams.set('skin',key)
+     url.searchParams.set('skin',nextModel)
      if(key==='robot')url.searchParams.set('finish',finishes[finish].id)
      else url.searchParams.delete('finish')
      if(skeleton){
@@ -554,11 +565,11 @@ function dismissSkins(e){
 document.addEventListener('pointerdown',dismissSkins)
 document.addEventListener('focusin',dismissSkins)
 for(const [i,[key,label,title]] of skins.entries()){
- const b=btn($('skins'),'',()=>chooseSkin(key))
+ const b=btn($('skins'),'',()=>selectCard(key))
  b.dataset.skin=key;b.setAttribute('aria-label',label);b.setAttribute('aria-keyshortcuts',String(i+1));b.title=title+' · '+(i+1)
  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 60 44" stroke="none">'+portraits[key]+'</svg><span>'+label+'</span>'
  const quick=b.cloneNode(true)
- quick.onclick=()=>{chooseSkin(key);toggleSkins(false);$('skinToggle').focus({preventScroll:true})}
+ quick.onclick=()=>{selectCard(key);toggleSkins(false);$('skinToggle').focus({preventScroll:true})}
  $('quickSkins').append(quick)
 }
 for(const [i,finish] of finishes.entries()){
@@ -568,7 +579,11 @@ for(const [i,finish] of finishes.entries()){
  b.style.setProperty('--paint','#'+finish.shell.toString(16).padStart(6,'0'))
 }
 let preference
-try{preference=JSON.parse(localStorage.getItem(prefKey))}catch{}
+try{
+ const saved=JSON.parse(localStorage.getItem(prefKey)??localStorage.getItem('raymotion.appearance.v1'))
+ if(skins.some(([id])=>id===saved?.key))preference=saved
+ else if(saved)localStorage.removeItem(prefKey)
+}catch{}
 const query=new URLSearchParams(location.search)
 const queryStyle=query.get('skin')
 const requestedFinish=finishes.findIndex(f=>f.id===query.get('finish'))
@@ -577,8 +592,8 @@ const knownSkin=key=>skins.some(([id])=>id===key)
 const preset=knownSkin(queryStyle)?queryStyle:knownSkin(preference?.key)?preference.key:'ink'
 const savedFinish=Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:defaultFinish
 const startFinish=queryStyle==='robot'?(requestedFinish<0?defaultFinish:requestedFinish):savedFinish
-const initialSex=(query.get('sex')||preference?.sex)==='female'?'female':'male'
-chooseSkin(preset,startFinish,false,initialSex,preset==='anatomy'&&query.get('compare')==='1')
+const initialSex=preset===femaleModel||(query.get('sex')||(knownSkin(queryStyle)?'male':preference?.sex))==='female'?'female':'male'
+chooseSkin(preset,startFinish,false,initialSex,(preset==='anatomy'||preset===femaleModel)&&query.get('compare')==='1')
 const zoom=fn=>{if(stage){stage.zoom=clamp(fn(stage.zoom),.45,2.75);refresh()}}
 hit('zin',()=>zoom(x=>x*1.13));hit('zout',()=>zoom(x=>x/1.13));hit('zoom',()=>zoom(()=>1))
 function focusStage(){
@@ -615,7 +630,7 @@ window.onkeydown=e=>{
    toggleSkins(false);$('skinToggle').focus({preventScroll:true});return
  }
  if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-9]$/.test(e.key)&&Number(e.key)<=skins.length){
-   chooseSkin(skins[Number(e.key)-1][0]);toggleSkins(false);return
+   selectCard(skins[Number(e.key)-1][0]);toggleSkins(false);return
  }
  if(e.target.matches('input[type=range]'))return
  if(e.key==='f'||e.key==='F'||(e.key==='Escape'&&document.body.classList.contains('focus')))focusStage()
@@ -634,17 +649,24 @@ window.onkeydown=e=>{
 new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))
 // A shared character link owns only the initial pose. Changing skins or
 // restoring a saved appearance leaves the active pose and camera untouched.
-const landing=queryStyle===styleKey && stage && ({
+const landing=(queryStyle===styleKey||queryStyle===femaleModel&&styleKey==='anatomy') && stage && ({
   unitree:['idle',-27,6,1.1,.90],
   optimus:['idle',-27,6,1.1,.90],
   anatomy:['idle',-19,5,1.22,.861]
-})[queryStyle]
-const linkedPose=clips.find(c=>c.id===query.get('pose')&&c.frames.length===1)
+})[styleKey]
+const linkedPose=clips.find(c=>c.id===query.get('pose'))
 const opening=linkedPose??(landing?clips.find(c=>c.id===landing[0]):null)
 if(opening){
  clip=opening;history=histories.get(clip);time=0
  pause(clip.frames.length===1)
- if(linkedPose)stage?.fit(clip)
+ if(linkedPose){
+   stage?.fit(clip)
+   if(query.has('at')){
+     time=clamp(Number(query.get('at'))||0,0,clip.duration)
+     pause(true)
+   }
+   if(stage&&query.has('yaw')&&Number.isFinite(+query.get('yaw')))stage.axis=+query.get('yaw')
+ }
  else{
    const [,axis,tilt,zoom,lift]=landing
    Object.assign(stage,{axis,tilt,zoom,lift})

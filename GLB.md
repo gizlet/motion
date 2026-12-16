@@ -1,6 +1,6 @@
 # Animated GLB export
 
-In [Studio](https://gizlet.github.io/raymotion/), select a look and choose **GLB** to export it with every clip in the current project. The public starter project includes 55 clips. The browser and command-line tools share the same encoder.
+In [Studio](https://gizlet.github.io/motion/studio.html), select a look and choose **GLB** to export it with every clip in the current project. The public starter project includes 55 clips. The browser and command-line tools share the same encoder.
 
 Run the exporter offline with Node.js and the project's installed `three` dependency.
 

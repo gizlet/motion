@@ -1,5 +1,5 @@
-// Run with cargo run --example controls. Add -- --list to inspect the packs.
-use raymotion::{ffi as rl, Library, Style, Transform};
+// Run with cargo run --features raylib --example controls. Add -- --list to inspect the packs.
+use motion::{ffi as rl, Library, Style, Transform};
 use rl::{Color, KeyboardKey as Key, Vector3};
 use std::{env, error::Error, ffi::CString};
 
@@ -43,7 +43,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // All 3D draw calls execute within the lifetime of that context and its 3D pass.
     unsafe {
         rl::SetConfigFlags(rl::ConfigFlags::FLAG_MSAA_4X_HINT as u32);
-        rl::InitWindow(940, 640, c"RayMotion / controls".as_ptr());
+        rl::InitWindow(940, 640, c"Motion / controls".as_ptr());
         if !rl::IsWindowReady() {
             return Err("Cannot open a raylib window".into());
         }
@@ -90,7 +90,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 facing += rl::GetMouseDelta().x * 0.011
             }
             let pose = hero.tick(if frozen { 0. } else { dt });
-            let world = raymotion::world_pose(
+            let world = motion::world_pose(
                 &pose,
                 Transform {
                     yaw: facing,
@@ -119,10 +119,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rl::DrawLine3D(v(-4., 0., t), v(4., 0., t), grid);
                 rl::DrawLine3D(v(t, 0., -4.), v(t, 0., 4.), grid);
             }
-            raymotion::draw_3d(&world, &style);
+            motion::draw_3d(&world, &style);
             rl::EndMode3D();
             rl::DrawText(
-                c"RAYMOTION".as_ptr(),
+                c"MOTION".as_ptr(),
                 25,
                 23,
                 26,

@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101218">
-<meta name="description" content="RayMotion Studio · 可视化编辑 3D 姿势、关键帧和游戏动作，导出可供 Rust 与 raylib 使用的动作包。">
-<title>RayMotion Studio · 动作编辑器</title>
+<meta name="description" content="Motion Studio · 可视化编辑 3D 姿势、关键帧和游戏动作，导出可供 Rust 与 raylib 使用的动作包。">
+<title>Motion Studio · 动作编辑器</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161820'/%3E%3Cpath d='M3 24 12 6h11q10 0 3 11l-6 2 4 6h-7l-4-10h7l2-4h-7L9 24' fill='%2376f4cd'/%3E%3C/svg%3E">
 <style>__CSS__</style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div class="brand"><svg viewBox="0 0 44 39" fill="currentColor"><path d="M1 34 16 5h18c9 0 11 8 6 15-2 3-6 5-10 5l5 9h-9l-8-16h12c4 0 6-6 2-6H21L10 34Z"/><path d="M14 34l5-10 4 10Z" opacity=".63"/></svg><h1>RayMotion <span>Studio</span></h1></div>
+  <a class="brand" title="返回动作馆" href="./index.html"><svg viewBox="0 0 40 38" fill="currentColor"><path d="M1 34 10 5h7l4 15L33 5h7l-8 29h-8l4-14-10 12-4-13-5 15Z"/></svg><h1>Motion <span>Studio</span></h1></a>
   <nav><button id="work" aria-pressed="true"><i data-icon="cube"></i>动作编辑</button><button id="bank"><i data-icon="grid"></i>姿势图谱</button></nav>
   <div class="actions">
     <button id="guide" class="icon" title="操作指南" aria-label="操作指南"><i data-icon="help"></i></button>
-    <a class="icon" title="GitHub 仓库" aria-label="GitHub 仓库" href="https://github.com/gizlet/raymotion" target="_blank" rel="noreferrer"><i data-icon="github"></i></a>
+    <a class="icon" title="GitHub 仓库" aria-label="GitHub 仓库" href="https://github.com/gizlet/motion" target="_blank" rel="noreferrer"><i data-icon="github"></i></a>
     <span class="divide"></span>
     <button id="import" title="导入动作包" aria-label="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
     <input hidden id="file" type="file" accept=".json,application/json">
@@ -44,10 +44,6 @@
           <div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div>
           <small id="clipcode"></small>
           <div id="anatomyTools" hidden>
-            <div class="bodySwitch" role="group" aria-label="骨骼体型">
-              <button data-sex="male" aria-pressed="true">男性</button>
-              <button data-sex="female" aria-pressed="false">女性</button>
-            </div>
             <select id="region" aria-label="骨骼观察部位">
               <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
               <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
@@ -64,7 +60,7 @@
       </div>
       <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
       <div class="lower">
-        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–8"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
+        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–9"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
         <div id="quickSkins" role="group" aria-label="快速换肤" hidden></div>
         <div class="key"><em></em>左侧<i></i>右侧</div>
         <span id="campos"></span>
@@ -149,10 +145,10 @@
 <dialog id="help">
   <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
   <h3>切换画风</h3>
-  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 骨骼白模。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
+  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 男骨、9 女骨。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
   <p>机甲、G1、Tesla 和骨骼白模需要 WebGL 2。机甲有夜隼、极地白、曜石黑、落日橙四种配色。G1 和 Tesla 分别参考宇树 G1、特斯拉 Optimus Gen 2 的外观，均为独立创作的非官方习作，与品牌方无隶属或代言关系。</p>
   <h3>观察骨骼</h3>
-  <p>按 8 进入白模，选择「男性」或「女性」。点「并排」在相同身高、姿势和镜头下对比两种绘画参考体型。左侧为男性，右侧为女性。点一侧即可选择并编辑，两侧动作同步。GLB 导出所选体型，动作包保留原骨架。</p>
+  <p>按 8 选择男骨，按 9 选择女骨。点「并排」在相同身高、姿势和镜头下对比两种绘画参考体型。左侧为男性，右侧为女性。点一侧即可选择并编辑，两侧动作同步。GLB 导出所选体型，动作包保留原骨架。</p>
   <p>在画面左上方切换全身与局部，拖动空白处观察不同角度。点「控制点」可查看动作骨架。骨骼白模用于绘画参考，共用 21 个控制点，脊柱分段弯曲，指骨与趾骨随手脚整体移动。局部视角、控制点和灯光只用于预览。</p>
   <h3>定姿库</h3>
   <p>点「定姿」按类型浏览，用上下方向键依次查看，或点交叉箭头在当前分类中随机选姿势。可按名称或编号搜索。点「姿势图谱」导入本地图谱后，识别出的定姿会加入动作库。同组镜头只算一个姿势，双人分别列出 A 和 B。</p>
@@ -165,7 +161,7 @@
   <p>内置图谱由示例动作生成，支持五个机位。可用「载入本地图谱」打开二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
   <h3>使用动作包</h3>
   <p>导入会替换动作库。「导出动作包」保存可编辑的 JSON。「GLB」将全部动作烘焙到一个带骨骼的轻量角色，保留对应外形和配色。水墨飞白、光晕、动态飘带、机甲尾流和场景只在网页中显示，骨架模式导出白色机甲。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
-  <p><a href="https://github.com/gizlet/raymotion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
+  <p><a href="https://github.com/gizlet/motion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
 </dialog>
 <dialog id="naming">
   <form id="nameForm">

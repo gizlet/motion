@@ -275,12 +275,12 @@ svg:not([stroke-width]){stroke-width:1.7}
 /* Illustrated skins share the same pose, picked joints and camera. */
 #canvas,.shaded{position:absolute;inset:0;display:block;width:100%;height:100%}
 .shaded{pointer-events:none}
-:is(#skins,#quickSkins){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+:is(#skins,#quickSkins){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 :is(#skins,#quickSkins) button{display:flex;flex-direction:column;gap:2px;background:#0f141e;min-height:0;overflow:hidden;padding:1px 1px 4px;border-radius:7px;border:1px solid #303744;color:#b5c0d0}
 :is(#skins,#quickSkins) button:hover{border-color:#8394aa;background:#26313d}
 :is(#skins,#quickSkins) button[aria-pressed=true]{background:#1e3737;color:#91ffe2;border-color:#72ebc6;box-shadow:0 0 0 1px #72ebc63d}
 :is(#skins,#quickSkins) button span{font-size:11px;line-height:16px}
-:is(#skins,#quickSkins) button svg{width:100%;max-width:68px;height:36px;stroke:none;border-radius:5px 5px 2px 2px}
+:is(#skins,#quickSkins) button svg{width:100%;height:36px;stroke:none;border-radius:5px 5px 2px 2px}
 :is(#skins,#quickSkins) button[data-skin=ink] svg{background:#eee9dc}
 :is(#skins,#quickSkins) button[data-skin=neon] svg{background:radial-gradient(ellipse at 54% 55%,#1d4061,#171335 80%)}
 :is(#skins,#quickSkins) button[data-skin=robot] svg{background:#2c394c}
@@ -301,7 +301,7 @@ svg:not([stroke-width]){stroke-width:1.7}
 #skinToggle::after{content:'';width:5px;height:5px;margin:4px 2px 0 3px;border-top:1.5px solid currentColor;border-left:1.5px solid currentColor;transform:rotate(45deg)}
 #skinToggle[aria-expanded=true]::after{transform:rotate(225deg);margin-top:-2px}
 #skinLabel{font:12px var(--mono);color:#abc0d0;padding-left:7px;border-left:1px solid #8693a667}
-#quickSkins{position:absolute;pointer-events:auto;bottom:calc(100% + 8px);left:0;width:min(292px,100%);max-height:calc(100dvh - 206px);overflow:auto;overscroll-behavior:contain;padding:9px;background:#141923fa;border:1px solid #343b45;border-radius:11px;box-shadow:0 6px 32px #0205104a}
+#quickSkins{position:absolute;z-index:4;pointer-events:auto;bottom:calc(100% + 8px);left:0;width:min(292px,100%);max-height:calc(100dvh - 206px);overflow:auto;overscroll-behavior:contain;padding:9px;background:#141923fa;border:1px solid #343b45;border-radius:11px;box-shadow:0 6px 32px #0205104a}
 .screen:not([data-skin="bones"]) .key{display:none}
 .screen[data-skin="robot"]{background:radial-gradient(ellipse at 50% 88%,#1d42633b,transparent 34%),radial-gradient(ellipse at 46% 33%,#33486a 0,#1d2c49 36%,#0d1526 68%,#080f1b 95%)}
 #finishes button::before{background:linear-gradient(135deg,var(--paint) 59%,#151f2f 60% 72%,var(--energy) 73%)}
@@ -322,7 +322,7 @@ svg:not([stroke-width]){stroke-width:1.7}
   .inspector{gap:12px;padding-block:16px}
   .options:has(#finishes:not([hidden])) .inspector{gap:10px;padding-block:13px}
 }
-@media(min-width:931px) and (max-height:850px){
+@media(min-width:931px) and (max-height:962px){
   .inspector{gap:9px;padding-block:12px}
   .options:has(#finishes:not([hidden])) .inspector{gap:8px;padding-block:10px}
   .toggles{gap:7px}
@@ -355,7 +355,7 @@ svg:not([stroke-width]){stroke-width:1.7}
 }
 
 /* Keep the record controls visible on compact desktops. */
-@media(min-width:931px) and (max-height:838px){
+@media(min-width:931px) and (max-height:910px){
   #studio .toggles{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   #studio .toggles button{justify-content:center;border:1px solid #323946;background:#1c212b;min-height:29px;font-size:12px;color:#abb7c6;padding:4px 0}
   #studio .toggles button::before,#studio .toggles button::after{display:none}
@@ -395,6 +395,7 @@ svg:not([stroke-width]){stroke-width:1.7}
 }
 
 :is(#skins,#quickSkins) [data-skin=anatomy] svg{background:radial-gradient(ellipse at 52% 36%,#4a6174,#1b2b39)}
+:is(#skins,#quickSkins) [data-skin=anatomy-female] svg{background:radial-gradient(ellipse at 52% 40%,#885b72,#39273d)}
 .screen[data-skin=anatomy]{background:radial-gradient(ellipse at 47% 42%,#425669,#172330 88%)}
 #anatomyTools{display:grid;width:max-content;margin-top:10px;gap:6px;pointer-events:auto}
 #anatomyTools :is(select,button){font:500 12px/1.3 system-ui,sans-serif;min-height:var(--tool-height);height:var(--tool-height);padding-block:0;background-color:#101b27ca;border:1px solid #5e768895;color:#dce7f0;backdrop-filter:blur(9px)}
@@ -410,10 +411,6 @@ svg:not([stroke-width]){stroke-width:1.7}
 }
 /* The two profiles always share a playhead. The highlighted side is the
    target for joint editing and single-character GLB export. */
-#anatomyTools .bodySwitch{display:flex;padding:2px;gap:2px;border-radius:7px;background:#101b27da;border:1px solid #5e768895}
-#anatomyTools .bodySwitch button{padding:0 7px;min-height:0;height:calc(var(--tool-height) - 6px);border:0;border-radius:5px;flex:1;background:none;backdrop-filter:none}
-#anatomyTools .bodySwitch button[aria-pressed=true]{background:#284746;color:#95ffe3}
-#anatomyTools .bodySwitch button:hover{background:#364e60}
 #anatomyTools>button{justify-content:flex-start}
 #anatomyTools select{width:100%}
 .screen{container-type:inline-size}
@@ -423,7 +420,6 @@ svg:not([stroke-width]){stroke-width:1.7}
 #modelLabels button[aria-pressed=true]{color:#99ffe6;border-color:#5addbd9e;background:#112f34e8}
 #modelLabels button:hover{background:#244653}
 .duo #anatomyTools{position:absolute;left:50%;transform:translateX(-50%);top:0;display:flex;gap:6px;align-items:center;margin-top:2px}
-.duo #anatomyTools .bodySwitch{display:none}
 .duo #anatomyTools select{width:76px}
 .duo .zooms{right:50%;top:50%;transform:translate(50%,-50%);padding:1px}
 .duo .zooms button.icon{width:28px;padding:4px}
@@ -438,3 +434,11 @@ svg:not([stroke-width]){stroke-width:1.7}
   .duo #skinToggle{width:var(--tool-height);font-size:0;gap:0}
   .duo #modelLabels button{font-size:11px;padding:3px 8px}
 }
+
+/* Keep all three rows and the recording controls on compact screens. */
+@media(min-width:931px) and (max-height:820px){
+  #studio #skins button{flex-direction:row;align-items:center;justify-content:center;padding:3px 1px;gap:4px;min-height:34px}
+  #studio #skins button svg{flex:none;width:26px;height:24px;border-radius:4px}
+}
+
+.brand{color:inherit;text-decoration:none}.brand>svg{color:#fb6949}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+__META__
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion · 动作馆 · 3D 动作与定姿</title>
+__THEME__
+</head>
+<body class="__KIND__">
+__DOCBAR__
+<main>
+<div class="viewer" id="preview" data-size="desktop">
+<section class="app" id="app" aria-label="Motion 动作馆">
+ <div class="screen" id="screen" data-skin="ink">
+  <canvas id="land"></canvas><canvas id="world" aria-label="三维动作，拖动旋转视角"></canvas>
+  <div class="top">
+   <div class="word"><svg viewBox="0 0 42 38"><path fill="currentColor" d="M1 34 10 5h7l4 15L33 5h7l-8 29h-8l4-14-10 12-4-13-5 15Z"/></svg>Motion</div>
+   <div class="workmodes"><button id="gallery" aria-pressed="true" disabled>动作馆</button><button id="edit" aria-pressed="false">编辑台</button></div>
+   <div class="toptools">
+    <button class="btn" id="help" title="操作说明" aria-label="操作说明"><i data-i="help"></i></button>
+    <button class="btn" id="square" aria-label="预览正方形画面" title="方形取景及 PNG 导出"><i data-i="square"></i><span>1:1</span></button>
+    <button class="btn" id="export" title="导出当前动作 JSON" aria-label="导出当前动作 JSON"><i data-i="download"></i><span>导出动作</span></button>
+   </div>
+  </div>
+  <div class="subject">
+   <div class="meta"><span id="family"></span><span id="order"></span></div>
+   <div class="calligraphy"><h1 id="clip"></h1><div class="seal" aria-hidden="true">動</div></div>
+   <div class="cid"><code id="key"></code><button class="btn" id="star" title="收藏当前动作" aria-label="收藏当前动作" aria-pressed="false"><i data-i="star"></i></button></div>
+  </div>
+  <div class="floatTools">
+   <button class="btn" id="rotate" aria-label="切换视角" title="切换正面、斜侧、侧面"><i data-i="orbit"></i></button>
+   <button class="btn" id="ghost" aria-label="动作残影" title="动作残影" aria-pressed="false"><i data-i="ghost"></i></button>
+   <button class="btn" id="reset" aria-label="复位镜头" title="复位镜头"><i data-i="focus"></i></button>
+   <button class="btn" id="expand" aria-label="专注模式" title="专注模式" aria-pressed="false"><i data-i="expand"></i></button>
+  </div>
+  <div class="vtools">
+   <button id="look" aria-expanded="false" aria-controls="looks"><i class="swatch"></i><span id="skinName">水墨</span><i data-i="up"></i></button>
+   <div id="looks" hidden></div>
+   <span class="dragtip"><i data-i="drag"></i> 拖动旋转</span>
+   <output id="angle"></output>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="how" hidden><div><button id="closeHow" class="btn" aria-label="关闭"><i data-i="close"></i></button><h2>操作说明</h2><p>拖动场景绕人物旋转，滚轮或双指缩放。选中水墨按钮可以切换形象，星标会将动作加入收藏。</p><p>点击动作缩略图切换。点时间轴可定位，双箭头逐帧查看，倍速按钮在四档之间循环。单帧定姿可以旋转观察。</p><p>切换到编辑台后，可拖动关节、记录关键帧和导出 GLB。动作馆可单独导出所选动作的 JSON，或用 1:1 构图导出方形 PNG。</p></div></div>
+ </div>
+ <div class="player">
+   <div class="transport"><button id="prev" class="btn" title="上一帧" aria-label="上一帧"><i data-i="prev"></i></button><button id="play" aria-label="播放"><i data-i="play"></i></button><button id="next" class="btn" title="下一帧" aria-label="下一帧"><i data-i="next"></i></button></div>
+   <span class="timing"><output id="now"></output><span>/</span><output id="end"></output></span>
+   <div class="line"><div class="ticks"></div><div id="keys"></div><input type="range" min="0" max="10000" id="seek" aria-label="动作进度"></div>
+   <button id="speed" aria-label="切换速度">1×</button>
+   <button id="loop" class="btn" title="循环播放" aria-label="循环播放" aria-pressed="true"><i data-i="loop"></i></button>
+ </div>
+ <section class="library" aria-label="动作库">
+  <div class="libtools">
+    <nav id="groups"><button data-tab="base" aria-pressed="true">基础</button><button data-tab="fight">格斗</button><button data-tab="pose">定姿</button><button data-tab="saved"><i data-i="star"></i>收藏</button></nav>
+    <span id="count"></span>
+    <div class="search"><i data-i="search"></i><input id="query" type="search" placeholder="搜索动作或 ID" aria-label="搜索动作或 ID"></div>
+    <button id="backward" class="btn" aria-label="上一组"><i data-i="left"></i></button><button id="forward" class="btn" aria-label="下一组"><i data-i="right"></i></button>
+  </div>
+  <div id="frames" aria-label="选择动作"></div><div id="empty" hidden><span></span><button>返回基础</button></div>
+ </section>
+ <div id="hints"><span><b>◀ ▶</b> 换动作</span><span><b>A</b> 播放</span><span><b>X</b> 换肤</span><span><b>Y</b> 倍速</span><span><b>L R</b> 转视角</span></div>
+</section>
+<div class="padbar"><button data-pad="backward" aria-label="上个动作">◀</button><button data-pad="forward" aria-label="下个动作">▶</button><button data-pad="orbitL">L</button><button data-pad="rotate">R</button><button data-pad="speed">Y</button><button data-pad="look">X</button><button data-pad="cancel">B</button><button data-pad="play">A</button></div>
+</div>
+__NOTES__
+</main>
+  <div id="shot" hidden><div class="sheet"><div><strong>方形取景</strong><button class="btn" id="closeShot" aria-label="关闭方形预览"><i data-i="close"></i></button></div><canvas width="1080" height="1080" id="picture"></canvas><div><code>1080 × 1080</code><button id="savePng">保存 PNG</button></div></div></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script type="text/plain" id="three-license">__LICENSE__</script>
+
+__CODE__
+</body></html>

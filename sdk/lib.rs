@@ -1,7 +1,10 @@
-//! RayMotion provides named clips and per-actor playback on top of Figure Motion.
+//! Motion provides named clips and per-actor playback on top of Figure Motion.
 //! A library owns all clips. Each actor borrows them, with its own clock and state.
 //! Loading the library and stepping an actor require no window or graphics context.
 
+#[cfg(not(feature = "raylib"))]
+pub use figure_motion::*;
+#[cfg(feature = "raylib")]
 pub use figure_motion_raylib::*;
 use std::{collections::BTreeMap, error::Error, fmt};
 
@@ -24,12 +27,12 @@ impl Library {
     /// Load the starter poses and the Arc Duel moves once at startup.
     ///
     /// ```
-    /// let lib = raymotion::Library::builtin()?;
+    /// let lib = motion::Library::builtin()?;
     /// let mut hero = lib.actor("fight/idle")?;
     /// hero.play_once("fight/kick", 0.06)?;
     /// let pose = hero.tick(1.0 / 60.0);
     /// assert_eq!(pose.len(), 21);
-    /// # Ok::<(),raymotion::MotionError>(())
+    /// # Ok::<(),motion::MotionError>(())
     /// ```
     #[cfg(feature = "builtin")]
     pub fn builtin() -> Result<Self, MotionError> {

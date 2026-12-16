@@ -1,0 +1,20 @@
+html,body,main{width:100%;height:100%;overflow:hidden}
+.gzl{background:#252927;touch-action:none}
+.gzl .viewer{height:100%;min-height:0;padding:0;gap:12px}
+.gzl .app{height:min(70dvh,75vw,520px);width:min(95vw,760px);border-radius:9px;display:flex;flex-direction:column}
+.hosted .gzl .app{width:100%;height:100%;max-width:none;border-radius:0;box-shadow:none}
+.gzl .app .screen{flex:auto;height:auto;min-height:0}
+.gzl .top{left:16px;top:12px}.gzl .word{font-size:18px}.gzl .word svg{height:22px;width:21px}
+.gzl .subject{left:5%;top:26%}.gzl .calligraphy{margin-block:6px}
+.gzl h1{font-size:6.4cqw}.gzl h1.long{font-size:4.3cqw}
+.gzl .meta,.gzl .meta #order,.gzl .cid{font-size:10px}
+.gzl .cid code{max-width:27cqw}
+.gzl .player{height:42px;padding-inline:10px;gap:7px}
+.gzl #play{width:32px;height:32px}.gzl .timing{font-size:11px}
+.gzl .library,.gzl .toptools,.gzl .workmodes,.gzl .dragtip,.gzl .floatTools,.gzl #looks,.hosted .gzl .padbar{display:none}
+.gzl .vtools{bottom:10px;left:14px;right:14px}.gzl #look{height:28px;font-size:11px;pointer-events:none}.gzl #look i:last-child{display:none}.gzl .swatch{width:16px;height:16px}
+.gzl #hints{background:#242a26;color:#efece6;display:flex;justify-content:center;height:25px;gap:3cqw;font-size:min(2.2cqw,12px)}
+.gzl .padbar{display:grid;grid-template-columns:repeat(5,1fr);gap:9px 16px}
+.gzl .padbar button{margin:0;width:clamp(26px,7vh,48px);height:clamp(26px,7vh,48px);border:1px solid #646864;background:#191b1a}
+.gzl .padbar button:active,.gzl .padbar [data-action=a]{background:#c23b23}
+@media(max-height:400px){.gzl .viewer{gap:4px}.gzl .padbar{grid-template-columns:repeat(10,1fr);gap:5px}.gzl .app{height:calc(100% - 40px)}.gzl .seal{display:none}.gzl #hints{display:none}}
