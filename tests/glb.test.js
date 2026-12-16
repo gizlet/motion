@@ -39,7 +39,7 @@ test('Studio keeps the numeric runner finishes and the skeleton fallback', () =>
   assert.equal(orange.baseColorFactor[0], 1)
 })
 
-const characters = ['unitree', 'optimus']
+const characters = ['unitree', 'optimus', 'anatomy']
 for (const finish of [2, 'falcon', 'ink', 'chalk', 'neon', ...characters]) {
   test('GLB ' + finish + ' carries all clips and a weighted 21-joint rig', () => {
     const { doc, values } = unpack(finish)

@@ -1,0 +1,19 @@
+import {builder,paint} from './form.js'
+import {skull} from './skull.js'
+import {thorax} from './thorax.js'
+import {limbBones} from './limb-bones.js'
+import {pelvis,spine} from './axial.js'
+
+export function anatomy(root){
+  // All surface variation is geometry and matt, untextured material.
+  const mat={
+    bone:paint(0xeee7da,.81),ridge:paint(0xf8f2e6,.74),
+    joint:paint(0xd8d0c0,.75),cartilage:paint(0xbfb8ae,.86),
+    enamel:paint(0xfff9ec,.5),recess:paint(0x64574e,.94)
+  }
+  const make=builder(root,mat)
+  const hip=pelvis(make),torso=thorax(make),head=skull(make)
+  const {waist,collar,articulate}=spine(make,hip,torso,head)
+  const limbs=[5,9,13,17].map(i=>limbBones(make,i))
+  return {hip,torso,head,waist,collar,limbs,mat,articulate}
+}

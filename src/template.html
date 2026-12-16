@@ -43,9 +43,16 @@
         <div class="stamp"><div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div><small id="clipcode"></small></div>
         <div class="camera" id="camera"><button>正面</button><button>斜侧</button><button>侧面</button><button class="icon" title="复位镜头" aria-label="复位镜头"><i data-icon="focus"></i></button></div>
       </div>
+      <div id="anatomyTools" hidden>
+        <select id="region" aria-label="骨骼观察部位">
+          <option value="all">全身</option><option value="skull">颅骨</option><option value="chest">胸廓</option>
+          <option value="pelvis">骨盆</option><option value="hand">手部</option><option value="foot">足部</option>
+        </select>
+        <button id="joints" aria-pressed="false" title="叠加全身 21 个动作控制点"><i data-icon="joint"></i>控制点</button>
+      </div>
       <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
       <div class="lower">
-        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–7"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
+        <button id="skinToggle" aria-controls="quickSkins" aria-expanded="false" title="换肤 · 1–8"><i data-icon="palette"></i>换肤<span id="skinLabel"></span></button>
         <div id="quickSkins" role="group" aria-label="快速换肤" hidden></div>
         <div class="key"><em></em>左侧<i></i>右侧</div>
         <span id="campos"></span>
@@ -130,8 +137,10 @@
 <dialog id="help">
   <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
   <h3>切换画风</h3>
-  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
-  <p>机甲、G1 和 Tesla需要 WebGL 2。机甲有夜隼、极地白、曜石黑、落日橙四种配色。G1 和 Tesla 分别参考宇树 G1、特斯拉 Optimus Gen 2 的外观，均为独立创作的非官方习作，与品牌方无隶属或代言关系。</p>
+  <p>点画面左下角「换肤」，也可以用数字键切换。1 水墨、2 极简、3 霓虹、4 机甲、5 骨架、6 G1、7 Tesla、8 骨骼白模。换肤保留当前动作和镜头，浏览器会记住你的选择。</p>
+  <p>机甲、G1、Tesla 和骨骼白模需要 WebGL 2。机甲有夜隼、极地白、曜石黑、落日橙四种配色。G1 和 Tesla 分别参考宇树 G1、特斯拉 Optimus Gen 2 的外观，均为独立创作的非官方习作，与品牌方无隶属或代言关系。</p>
+  <h3>观察骨骼</h3>
+  <p>选「白模」后在画面左上方切换全身与局部，拖动空白处观察不同角度。点「控制点」可查看动作骨架。骨骼白模用于绘画参考，共用 21 个控制点，脊柱分段弯曲，指骨与趾骨随手脚整体移动。局部视角、控制点和灯光只用于预览。</p>
   <h3>定姿库</h3>
   <p>点「定姿」按类型浏览，用上下方向键依次查看，或点交叉箭头在当前分类中随机选姿势。可按名称或编号搜索。点「姿势图谱」导入本地图谱后，识别出的定姿会加入动作库。同组镜头只算一个姿势，双人分别列出 A 和 B。</p>
   <p>标为「推算」的姿势由二维关节估算。遮挡、景深和双人分配可能需要校正，半身图没有拍到的腿会用默认姿势补足。可用「复制当前动作」另存修改。</p>

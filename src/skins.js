@@ -104,7 +104,8 @@ export const skins=[
   ['robot','机甲','夜隼 · 机甲'],
   ['bones','骨架','纯骨架'],
   ['unitree','G1','宇树 G1 风格'],
-  ['optimus','Tesla','Optimus Gen 2']
+  ['optimus','Tesla','Optimus Gen 2'],
+  ['anatomy','白模','人体骨骼']
 ]
 
 export function drawStick(ctx,skin,p,u,t,pace,dir,ground){

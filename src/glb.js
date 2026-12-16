@@ -426,7 +426,8 @@ function bindRunner(runner, rest, bind, part) {
       // The waist rotates about p0 in Studio. Its Y axis points from p0
       // to p1, so the spine's inverse bind offset reproduces that pivot
       // exactly while allowing the waist to twist independently of the hip.
-      part(geo, material, mesh.userData.tip ? i + 1 : i)
+      const second = mesh.userData.follow
+      part(geo, material, mesh.userData.tip ? i + 1 : i, second ? () => second : undefined)
     })
   }
   runner.root.traverse(node => node.geometry?.dispose())

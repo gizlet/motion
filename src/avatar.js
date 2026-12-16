@@ -2,9 +2,10 @@ import * as T from 'three'
 import { armor, materials, finishes, defaultFinish } from './armor.js'
 import { unitree } from './unitree.js'
 import { optimus } from './optimus.js'
+import { anatomy } from './anatomy.js'
 export { finishes, defaultFinish }
 
-const characters={unitree,optimus}
+const characters={unitree,optimus,anatomy}
 export const isCharacter=key=>key==='robot'||Object.hasOwn(characters,key)
 import { rig } from './motion.js'
 
@@ -60,11 +61,15 @@ export class Runner {
     const place=(m,base,y,z)=>{
       m.position.copy(base);m.quaternion.setFromRotationMatrix(orient(y,z))
     }
-    place(this.hip,p[0],axis,lower)
+    // Keep the two sockets aligned to their actual joint centres on side
+    // bends. The column blends the remaining roll into the next segment.
+    const align=this.key==='anatomy'
+    place(this.hip,p[0],align?lower.clone().cross(hips).normalize():axis,lower)
     place(this.waist,p[0],axis,direction)
-    place(this.torso,p[2],chest,direction)
+    place(this.torso,p[2],align?direction.clone().cross(lat).normalize():chest,direction)
     place(this.collar,p[3],neck,direction)
     place(this.head,p[4].clone().addScaledVector(neck,-.006),neck,headDir)
+    this.articulate?.()
     const armDown=chest.clone().negate(),legDown=axis.clone().negate()
     for(const {top,lower:bottom,end,start:i,leg} of this.limbs){
       const dir=leg?lower:direction,down=leg?legDown:armDown

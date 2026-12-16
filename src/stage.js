@@ -2,7 +2,7 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {Runner,Skeleton,isCharacter} from './avatar.js'
 import {radiance} from './radiance.js'
-import {clamp,solve} from './motion.js'
+import {clamp,solve,rig} from './motion.js'
 import {drawFlat} from './skins.js'
 
 const point=a=>new T.Vector3(...a)
@@ -64,6 +64,7 @@ export class Stage{
     this.axis=-56;this.tilt=9;this.zoom=1;this.lift=.88
     this.grid=new T.Group()
     this.skin='ink'
+    this.region='all';this.showJoints=false
   }
   // Start WebGL lazily. The drawing styles also work on browsers without WebGL.
   initRobot(){
@@ -79,12 +80,17 @@ export class Stage{
     this.scene.environment=pmrem.fromScene(env,.04).texture
     this.scene.environmentIntensity=.60
     env.dispose();pmrem.dispose()
-    const light=(p,c,i)=>{const l=new T.DirectionalLight(c,i);l.position.set(...p);this.scene.add(l)}
+    this.lights=[]
+    const light=(p,c,i)=>{
+      const l=new T.DirectionalLight(c,i)
+      l.position.set(...p);this.scene.add(l);this.lights.push([l,c,i])
+    }
     light([3,5,5],0xfff1dc,2.12)
     light([-3,3,-5],0x7fcaff,3.65)
     light([4,1,-3],0xff9e78,1.84)
     light([-4,.6,.8],0x91daff,.64)
-    this.scene.add(new T.HemisphereLight(0xf1f9ff,0x738bba,.51))
+    this.fill=new T.HemisphereLight(0xf1f9ff,0x738bba,.51)
+    this.scene.add(this.fill)
     this.scene.add(this.grid)
     this.plane=new T.Mesh(new T.PlaneGeometry(40,40),gridMaterial())
     this.plane.rotation.x=-Math.PI/2;this.grid.add(this.plane)
@@ -106,6 +112,14 @@ export class Stage{
       this.primary=this.actors.get(key)
       for(const [id,actor] of this.actors)actor.root.visible=id===key
       if(key==='robot')this.primary.finish(finish)
+      const study=key==='anatomy'
+      const studio=[[0xfff6ea,1.83],[0xcbdfff,1.09],[0xffefdf,.53],[0xc3daff,.32]]
+      this.lights.forEach(([l,c,i],k)=>{
+        const [tint,power]=study?studio[k]:[c,i]
+        l.color.setHex(tint);l.intensity=power
+      })
+      this.fill.intensity=study?.33:.51
+      this.scene.environmentIntensity=study?.33:.60
     }
     this.skin=key
     if(this.renderer)this.renderer.domElement.hidden=!isCharacter(key)
@@ -134,7 +148,19 @@ export class Stage{
     this.zoom=({P026:1.32,P038:1.34,P072:1.18,jump:.83,P011:.91,P008:.92,P012:.94,routine:.89})[id]??1
     this.tilt=id==='P075'?14:9
   }
-  resize(){
+  // Frame a region around the actual joints. Orbit and zoom share the
+  // same orthographic projection used for drawing and picking the controls.
+  target(p){
+    if(this.skin!=='anatomy'||this.region==='all')return null
+    const limits={
+      skull:[4,4,0,.173],chest:[2,1,.45,.25],pelvis:[0,1,.13,.24],
+      hand:[11,12,.69,.142],foot:[19,20,.36,.184]
+    }
+    const [a,b,t,half]=limits[this.region]
+    const pivot=point(p[a]).lerp(point(p[b]),t)
+    return {pivot,half}
+  }
+  resize(p){
     const {clientWidth:w,clientHeight:h}=this.canvas
     if(!w||!h)return
     if(w!==this.w||h!==this.h){
@@ -144,15 +170,20 @@ export class Stage{
       this.paper=null
       this.w=w;this.h=h
     }
-    const half=Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
+    const detail=this.target(p)
+    const half=detail
+      ?detail.half*Math.max(1,1.15*h/w)/this.zoom
+      :Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
+    const pivot=detail?.pivot??new T.Vector3(0,this.lift,0)
+    const slide=detail?0:(this.slide||0)
     const cam=this.camera
-    cam.top=half;cam.bottom=-half;cam.right=(this.slide||0)+half*w/h;cam.left=(this.slide||0)-half*w/h
+    cam.top=half;cam.bottom=-half;cam.right=slide+half*w/h;cam.left=slide-half*w/h
     const a=this.axis*Math.PI/180,b=this.tilt*Math.PI/180
-    cam.position.set(5.3*Math.sin(a)*Math.cos(b),this.lift+5.3*Math.sin(b),5.3*Math.cos(a)*Math.cos(b))
-    cam.lookAt(0,this.lift,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+    cam.position.set(5.3*Math.sin(a)*Math.cos(b),5.3*Math.sin(b),5.3*Math.cos(a)*Math.cos(b)).add(pivot)
+    cam.lookAt(pivot);cam.updateProjectionMatrix();cam.updateMatrixWorld()
   }
   draw(p,ghosts,selected,moved=0,phase=0,pace=0){
-    this.resize()
+    this.resize(p)
     if(!this.w)return
     if(!isCharacter(this.skin)){
       const along=(a,b)=>point(p[b]).sub(point(p[a])).normalize()
@@ -185,6 +216,28 @@ export class Stage{
       this.cursor.scale.setScalar(selected===4?2.3:1)
     }
     this.renderer.render(this.scene,this.camera)
+    if(this.skin==='anatomy'&&this.showJoints)this.drawControls(p,selected)
+  }
+  drawControls(p,selected){
+    const ctx=this.ctx,projected=p.map(q=>this.screen(q))
+    ctx.save()
+    ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
+    ctx.lineCap='round'
+    for(const [i,j] of rig.parents.entries()){
+      if(j<0)continue
+      const [x,y]=projected[i],[u,v]=projected[j]
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v)
+      ctx.lineWidth=3.75;ctx.strokeStyle='#1220318c';ctx.stroke()
+      ctx.lineWidth=1.65;ctx.strokeStyle='#82efd9da';ctx.stroke()
+    }
+    for(const [i,[x,y]] of projected.entries()){
+      const r=i===selected?6:4.25
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2)
+      ctx.fillStyle=i===selected?'#fff37a':i<5?'#f9ffff':rig.names[i].endsWith('L')?'#4ff5ca':'#ff895a'
+      ctx.fill()
+      ctx.strokeStyle='#1b2c3a';ctx.lineWidth=1.5;ctx.stroke()
+    }
+    ctx.restore()
   }
   screen(p){
     const n=point(p).project(this.camera)

@@ -16,7 +16,7 @@ const btn=(parent,title,call)=>{const b=document.createElement('button');b.textC
 const on=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
 const hit=(id,fn)=>$(id).onclick=fn
 const deep=structuredClone
-const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–7 换肤'
+const hint='空格 播放 / 暂停　 ·　← → 逐帧　 ·　滚轮 缩放　 ·　1–8 换肤'
 $('message').textContent=hint
 let msgId=0
 function tip(s){
@@ -313,6 +313,24 @@ for(let i=0;i<3;i++){
  }
  $('coords').append(row)
 }
+$('region').onchange=()=>{
+ if(!stage)return
+ stage.region=$('region').value
+ if(/^https?:$/.test(location.protocol)){
+    const url=new URL(location.href)
+    url.searchParams.set('skin','anatomy')
+    if(stage.region==='all')url.searchParams.delete('part')
+    else url.searchParams.set('part',stage.region)
+    window.history.replaceState(window.history.state,'',url)
+ }
+ picked=false;refresh()
+}
+hit('joints',()=>{
+ if(!stage)return
+ stage.showJoints=!stage.showJoints
+ on($('joints'),stage.showJoints)
+ refresh()
+})
 const rotate=(x,y)=>{if(!stage)return;stage.axis=x;stage.tilt=y;refresh()}
 Array.from($('camera').children).forEach((b,i)=>b.onclick=()=>{
  if(i===3){stage?.fit(clip);refresh()}else rotate([0,-45,-90][i],[0,12,0][i])
@@ -452,7 +470,11 @@ const portraits={
    <path fill="#cfd6e0" d="M14 16C14-2 43-4 45 15L39 29Q28 39 18 27Z"/>
    <path fill="#080d17" d="M22 8Q33 2 42 8C50 16 42 31 36 32 24 33 18 20 22 8Z"/>
    <path fill="#354357" d="M23 10q4-6 15-3-11 2-13 12Z"/><path d="m26 10 5-2" stroke="#94a5bd" stroke-width="1"/>
-   <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`
+   <path d="M16 13q1 9 5 11" fill="none" stroke="#fff" stroke-width="2.2"/>`,
+ anatomy:`<path fill="#eee9df" d="M19 9Q23 3 31 3T43 10Q46 18 42 22L41 26 36 28 35 32H25L24 28 19 26 19 22Q15 16 19 9Z"/>
+   <path fill="#374758" d="M21 17Q23 14 28 17Q30 19 28 22Q23 24 21 21ZM32 17Q39 13 40 18L39 22Q33 24 32 21ZM30 21 33 26H28Z"/>
+   <path fill="none" d="M21 28Q21 36 29 36Q38 37 40 28M30 36V44M23 38 11 41M37 38 49 41" stroke="#d8d4cd" stroke-width="3"/>
+   <path stroke="#90897e" stroke-width="1" d="M26 29H35M28 28V31M31 28V31M33 28V31"/>`
 }
 let styleKey='ink',finishIndex=defaultFinish
 const prefKey='raymotion.appearance.v1'
@@ -479,6 +501,7 @@ function chooseSkin(key,finish=finishIndex,remember=true){
    for(const b of group.children)on(b,b.dataset.skin===key)
  }
  $('finishes').hidden=key!=='robot'
+ $('anatomyTools').hidden=key!=='anatomy'
  Array.from($('finishes').querySelectorAll('button')).forEach((b,i)=>on(b,i===finish))
  if(remember){
    try{localStorage.setItem(prefKey,JSON.stringify({key,finish}))}catch{}
@@ -487,6 +510,7 @@ function chooseSkin(key,finish=finishIndex,remember=true){
      url.searchParams.set('skin',key)
      if(key==='robot')url.searchParams.set('finish',finishes[finish].id)
      else url.searchParams.delete('finish')
+     if(key!=='anatomy')url.searchParams.delete('part')
      window.history.replaceState(window.history.state,'',url)
    }
  }
@@ -584,7 +608,8 @@ new ResizeObserver(()=>{if(mode==='work')refresh()}).observe($('scene'))
 // restoring a saved appearance leaves the active pose and camera untouched.
 const landing=queryStyle===styleKey && stage && ({
   unitree:['idle',-27,6,1.1,.90],
-  optimus:['idle',-27,6,1.1,.90]
+  optimus:['idle',-27,6,1.1,.90],
+  anatomy:['idle',-19,5,1.22,.861]
 })[queryStyle]
 const linkedPose=clips.find(c=>c.id===query.get('pose')&&c.frames.length===1)
 const opening=linkedPose??(landing?clips.find(c=>c.id===landing[0]):null)
@@ -597,6 +622,13 @@ if(opening){
    Object.assign(stage,{axis,tilt,zoom,lift})
  }
 }else stage?.fit(clip)
+if(styleKey==='anatomy'&&stage&&query.get('part')){
+ const choice=query.get('part')
+ if([...$('region').options].some(option=>option.value===choice)){
+   $('region').value=choice
+   stage.region=choice
+ }
+}
 if(query.get('poses')==='1'||opening?.frames.length===1)filter(3)
 list(!!opening);indicators();refresh()
 let tick=performance.now()

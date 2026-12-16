@@ -17,6 +17,7 @@ Choose a skin in **角色皮肤** or tap **换肤** in the lower left of the vie
 | 5 | [骨架 · Rig](https://gizlet.github.io/raymotion/?skin=bones) | Colour-coded joints for checking left and right |
 | 6 | [G1](https://gizlet.github.io/raymotion/?skin=unitree) | Silver shell, dark sensor panel and exposed joints, inspired by the [Unitree G1](https://www.unitree.com/g1/) |
 | 7 | [Optimus](https://gizlet.github.io/raymotion/?skin=optimus) | White body and wraparound visor, inspired by [Tesla Optimus](https://www.tesla.com/AI) |
+| 8 | [白模 · Skeleton](https://gizlet.github.io/raymotion/?skin=anatomy) | A matte, untextured 3D skeleton for figure drawing |
 
 The two industrial robot studies are unofficial, independently modelled interpretations fitted to the shared human rig. They do not reproduce the machines' kinematics or physical dimensions.
 
@@ -32,7 +33,13 @@ Select a motion on the left. Drag the background to orbit. Zoom with the wheel o
 
 When a local atlas uses the naming pattern `set_P001_front`, Studio groups its front, diagonal, side, high and low views into single-frame clips. These entries are marked 推算. Check occluded limbs, depth and the A/B assignments for pairs. Upper-body references use a neutral stance below the waist. Importing an atlas adds new clip IDs without replacing edited clips. Motion exports include these derived 3D poses and omit photos and 2D landmarks.
 
-All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. The mech and industrial robots require WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
+All skins use the same Three.js camera and 3D pose. The stick figures and rig render with Canvas 2D. The mech, industrial robots and skeleton model require WebGL 2. Head facing is estimated from shoulder and neck directions. Depth reconstructed from a single drawing needs review.
+
+### Studying the skeleton
+
+Press **8** or open the [skeleton view](https://gizlet.github.io/raymotion/?skin=anatomy). The top-left selector frames the whole body, [skull](https://gizlet.github.io/raymotion/?skin=anatomy&part=skull), [rib cage](https://gizlet.github.io/raymotion/?skin=anatomy&part=chest), [pelvis](https://gizlet.github.io/raymotion/?skin=anatomy&part=pelvis), hand or foot. Orbit by dragging and use **控制点** to overlay the 21 animation controls. Press **5** for the simple colour-coded rig on its own.
+
+The bones are modelled procedurally around a fixed drawing rig. The spine bends across a few control regions. Teeth, individual ribs, fingers and toes move with their parent segments. Overlap can occur in extreme poses. Use this model for drawing and motion studies. It is not a clinical or biomechanical model.
 
 ## Add RayMotion to a game
 
