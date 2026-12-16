@@ -78,3 +78,19 @@ Each package under `dist/` contains the entry, icon, license notices, a manifest
 ## Artwork
 
 Run `node store/art.mjs` with Playwright and Chrome to regenerate the original icon, cover and translucent cartridge pattern. The cover samples the gallery's runner and shares the ink brush and mountain renderer. Run `./store/screenshots.sh` from a desktop with a graphics context to regenerate three 1024×768 native screenshots. The viewer uses the fonts and dependencies credited in `gallery/notices/` and `notices/`.
+
+## GitHub releases
+
+[Motion on the Gizlet Store](https://gizlet.io/github.com/gizlet/motion) uses
+the GitHub release channel for `io.gizlet.motion`. The [Store workflow](.github/workflows/store-ci.yml)
+builds and verifies the five target packages. The version action stamps each
+build on the runner. Keep the top-level version in `gizlet.toml` free of suffixes.
+
+* Pull requests build and test without publishing.
+* Every push to main publishes a development version with a run-number suffix.
+* A matching `v<version>` tag on the tested main commit publishes the stable
+  release. Verify readiness and the default install responses for all targets
+  before raising the manifest version for the next cycle.
+
+The shared Store job uses GitHub Actions OIDC. The editor at
+[GitHub Pages](https://gizlet.github.io/motion/) remains available independently.

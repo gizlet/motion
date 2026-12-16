@@ -13,5 +13,8 @@ and inside the sandboxed player. Use gizlet/device-input for native and hosted
 controls. Store per-profile state under GIZLET_SAVE_DIR or the guest storage
 adapter. Keep package metadata and README in sync with the controls.
 
-Pages serves docs/ from main. Store publication and registry publishing are
-separate release operations.
+Pages serves docs/ from main. The GitHub Store workflow builds the five
+targets in gizlet.toml. A push to main publishes a development release. Tag
+v<version> on the tested main commit to publish a stable release. Raise the
+plain version in gizlet.toml after each stable release. Pull requests only
+test and package. npm and crates.io publication remain separate operations.

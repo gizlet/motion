@@ -1,6 +1,6 @@
 # Motion
 
-[Open Motion](https://gizlet.github.io/motion/) · [Start with joint controls](https://gizlet.github.io/motion/studio.html) · [Rust and JavaScript SDKs](sdk/README.md) · [Animation format](FORMAT.md) · [GLB export](GLB.md)
+[Gizlet Store](https://gizlet.io/github.com/gizlet/motion) · [Open Motion](https://gizlet.github.io/motion/) · [Start with joint controls](https://gizlet.github.io/motion/studio.html) · [Rust and JavaScript SDKs](sdk/README.md) · [Animation format](FORMAT.md) · [GLB export](GLB.md)
 
 Motion is a 3D motion gallery, browser editor and animation toolkit for games. Rust and JavaScript share the same clips and joint order. Its shared skeleton has 21 joints, fixed bone lengths and wrist and ankle IK. The SDK includes 7 basic clips, 14 arena clips and 10 static poses. Studio adds 24 original figure studies for a total of 55 clips, including 34 still poses.
 
