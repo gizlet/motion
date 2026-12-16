@@ -3,6 +3,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {Runner,Skeleton,isCharacter} from './avatar.js'
 import {radiance} from './radiance.js'
 import {clamp,solve,rig} from './motion.js'
+import {isAnatomy,femaleModel,retargetArms} from './proportions.js'
 import {drawFlat} from './skins.js'
 
 const point=a=>new T.Vector3(...a)
@@ -64,7 +65,7 @@ export class Stage{
     this.axis=-56;this.tilt=9;this.zoom=1;this.lift=.88
     this.grid=new T.Group()
     this.skin='ink'
-    this.region='all';this.showJoints=false
+    this.region='all';this.showJoints=false;this.divided=false
   }
   // Start WebGL lazily. The drawing styles also work on browsers without WebGL.
   initRobot(){
@@ -101,18 +102,23 @@ export class Stage{
     this.cursor.renderOrder=10;this.scene.add(this.cursor)
     this.shadows=[0,1,2].map(()=>{const m=softShadow();this.scene.add(m);return m})
   }
-  setModel(key,finish=0){
+  actor(key){
+    if(!this.actors.has(key)){
+      const actor=new Runner(this.scene,key)
+      if(key==='robot')this.lightRig=radiance(actor)
+      this.actors.set(key,actor)
+    }
+    return this.actors.get(key)
+  }
+  setModel(key,finish=0,compare=false){
+    const split=compare&&isAnatomy(key)
     if(isCharacter(key)){
       if(!this.actors)this.initRobot()
-      if(!this.actors.has(key)){
-        const actor=new Runner(this.scene,key)
-        if(key==='robot')this.lightRig=radiance(actor)
-        this.actors.set(key,actor)
-      }
-      this.primary=this.actors.get(key)
+      this.primary=this.actor(key)
+      this.secondary=split?this.actor(key===femaleModel?'anatomy':femaleModel):null
       for(const [id,actor] of this.actors)actor.root.visible=id===key
       if(key==='robot')this.primary.finish(finish)
-      const study=key==='anatomy'
+      const study=isAnatomy(key)
       const studio=[[0xfff6ea,1.83],[0xcbdfff,1.09],[0xffefdf,.53],[0xc3daff,.32]]
       this.lights.forEach(([l,c,i],k)=>{
         const [tint,power]=study?studio[k]:[c,i]
@@ -121,13 +127,20 @@ export class Stage{
       this.fill.intensity=study?.33:.51
       this.scene.environmentIntensity=study?.33:.60
     }
-    this.skin=key
+    this.divided=split
+    this.skin=isAnatomy(key)?'anatomy':key
     if(this.renderer)this.renderer.domElement.hidden=!isCharacter(key)
-    this.canvas.parentElement.dataset.skin=key
+    this.canvas.parentElement.dataset.skin=this.skin
   }
   fit(c){
     const id=c.id.split('/').pop()
     this.slide=0
+    // Frame both panels to the same size for an entire motion, including
+    // poses which extend a foot or a hand well outside the standing width.
+    this.span=.64
+    for(const frame of c.frames){
+      for(const [x,,z] of solve(frame))this.span=Math.max(this.span,Math.hypot(x,z)+.135)
+    }
     if(c.frames.length===1&&/^(atlas|study)\//.test(c.id)){
       const pose=solve(c.frames[0])
       this.axis=-12;this.tilt=6
@@ -170,14 +183,28 @@ export class Stage{
       this.paper=null
       this.w=w;this.h=h
     }
+    this.viewWidth=this.divided?w/2:w
+    this.configureCamera(p)
+  }
+  configureCamera(p){
+    const {viewWidth:w,h}=this
     const detail=this.target(p)
+    // In split view leave room for the camera strip and both labels.
+    // Apply the offset in projection space so tilting can't shift a model
+    // back into the toolbar. The two subjects always get the same scale.
+    const top=this.divided?(this.w>=750?77:this.w>=510?115:104):0
+    const bottom=this.divided?(this.w>=610?60:48):0
+    const available=Math.max(.45,(h-top-bottom)/h)
+    const heightLimit=this.divided?1.12/available:1.22
+    const fullWidth=this.divided?(this.span||.65):w<490?1.39:1.17
     const half=detail
-      ?detail.half*Math.max(1,1.15*h/w)/this.zoom
-      :Math.max(1.22,(w<490?1.39:1.17)*h/w)/this.zoom
+      ?detail.half*Math.max(1/available,1.14*h/w)/this.zoom
+      :Math.max(heightLimit,fullWidth*h/w)/this.zoom
     const pivot=detail?.pivot??new T.Vector3(0,this.lift,0)
     const slide=detail?0:(this.slide||0)
+    const y=(top-bottom)*half/h
     const cam=this.camera
-    cam.top=half;cam.bottom=-half;cam.right=slide+half*w/h;cam.left=slide-half*w/h
+    cam.top=y+half;cam.bottom=y-half;cam.right=slide+half*w/h;cam.left=slide-half*w/h
     const a=this.axis*Math.PI/180,b=this.tilt*Math.PI/180
     cam.position.set(5.3*Math.sin(a)*Math.cos(b),5.3*Math.sin(b),5.3*Math.cos(a)*Math.cos(b)).add(pivot)
     cam.lookAt(pivot);cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -195,7 +222,37 @@ export class Stage{
       return
     }
     this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
-    this.primary.update(p)
+    if(!this.divided){
+      this.viewX=0
+      this.renderCharacter(this.primary,p,ghosts,selected,moved,phase,pace)
+      return
+    }
+    // Render both profiles with one renderer. Leave the active pane's
+    // matrices in place for picking and projecting the next pointer event.
+    const active=this.primary,peer=this.secondary
+    const other=q=>retargetArms(q,active.key,peer.key)
+    const secondPose=other(p)
+    this.renderer.setScissorTest(true)
+    try{
+      this.configureCamera(secondPose)
+      this.renderPanel(peer,active,secondPose,ghosts.map(([q,d])=>[other(q),d]),selected,moved)
+      this.configureCamera(p)
+      this.renderPanel(active,peer,p,ghosts,selected,moved)
+    }finally{
+      active.root.visible=true;peer.root.visible=false
+      this.renderer.setScissorTest(false)
+      this.renderer.setViewport(0,0,this.w,this.h)
+    }
+  }
+  renderPanel(actor,hidden,p,ghosts,selected,moved){
+    actor.root.visible=true;hidden.root.visible=false
+    this.viewX=actor.key===femaleModel?this.viewWidth:0
+    this.renderer.setViewport(this.viewX,0,this.viewWidth,this.h)
+    this.renderer.setScissor(this.viewX,0,this.viewWidth,this.h)
+    this.renderCharacter(actor,p,ghosts,selected,moved)
+  }
+  renderCharacter(actor,p,ghosts,selected,moved,phase,pace){
+    actor.update(p)
     if(this.skin==='robot')this.lightRig(p,phase,pace)
     this.plane.material.uniforms.offset.value=moved%.5
     this.ghosts.forEach((body,i)=>{
@@ -222,6 +279,7 @@ export class Stage{
     const ctx=this.ctx,projected=p.map(q=>this.screen(q))
     ctx.save()
     ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
+    ctx.beginPath();ctx.rect(this.viewX||0,0,this.viewWidth,this.h);ctx.clip()
     ctx.lineCap='round'
     for(const [i,j] of rig.parents.entries()){
       if(j<0)continue
@@ -241,7 +299,7 @@ export class Stage{
   }
   screen(p){
     const n=point(p).project(this.camera)
-    return [(n.x+1)*this.w/2,(1-n.y)*this.h/2,n.z]
+    return [(this.divided?this.viewX:0)+(n.x+1)*this.viewWidth/2,(1-n.y)*this.h/2,n.z]
   }
   pick(p,x,y){
     let best=-1,dist=Infinity
@@ -253,6 +311,6 @@ export class Stage{
     return best
   }
   unproject(p,x,y){
-    return point([x/this.w*2-1,1-y/this.h*2,this.screen(p)[2]]).unproject(this.camera).toArray()
+    return point([(x-(this.divided?this.viewX:0))/this.viewWidth*2-1,1-y/this.h*2,this.screen(p)[2]]).unproject(this.camera).toArray()
   }
 }

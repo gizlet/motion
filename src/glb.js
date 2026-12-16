@@ -3,11 +3,13 @@ import {
   SphereGeometry, TorusGeometry, Vector3
 } from 'three'
 import { sample, validate } from './motion.js'
+import { poseRig } from './proportions.js'
 import { isCharacter, Runner } from './avatar.js'
 
 // The same binary layout is used by Studio and by the command-line exporter.
 export function encodeGlb(pack,finish=0) {
-  const {rig,clips}=validate(pack)
+  const {rig:source,clips}=validate(pack)
+  const rig=poseRig(source,finish)
   const { names, parents, lengths } = rig
   const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1)
   const difference = (a, b) => a.clone().sub(b)

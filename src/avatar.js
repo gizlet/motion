@@ -3,9 +3,10 @@ import { armor, materials, finishes, defaultFinish } from './armor.js'
 import { unitree } from './unitree.js'
 import { optimus } from './optimus.js'
 import { anatomy } from './anatomy.js'
+import { femaleModel, isAnatomy } from './proportions.js'
 export { finishes, defaultFinish }
 
-const characters={unitree,optimus,anatomy}
+const characters={unitree,optimus,anatomy,[femaleModel]:root=>anatomy(root,true)}
 export const isCharacter=key=>key==='robot'||Object.hasOwn(characters,key)
 import { rig } from './motion.js'
 
@@ -63,7 +64,7 @@ export class Runner {
     }
     // Keep the two sockets aligned to their actual joint centres on side
     // bends. The column blends the remaining roll into the next segment.
-    const align=this.key==='anatomy'
+    const align=isAnatomy(this.key)
     place(this.hip,p[0],align?lower.clone().cross(hips).normalize():axis,lower)
     place(this.waist,p[0],axis,direction)
     place(this.torso,p[2],align?direction.clone().cross(lat).normalize():chest,direction)

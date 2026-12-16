@@ -24,12 +24,13 @@ The browser calls `encodeGlb(pack, finish)` from [src/glb.js](src/glb.js). The C
 | `'falcon'` | Night Falcon armour with cyan light strips and orange trim |
 | `'unitree'` | Compact silver humanoid with a blue face guide |
 | `'optimus'` | Tall white humanoid with a wraparound black face shield |
-| `'anatomy'` | Matte 3D skeleton with sculpted skull, ribs, spine, pelvis and limb bones |
+| `'anatomy'` | Male skeleton study, the original API key |
+| `'anatomy-female'` | Female skeleton study, with a narrower shoulder span and a broader, shallower pelvis |
 | `3` | The colour-coded control rig exports the default polar white runner |
 
 The armour and character models use the geometry, colours and material parameters shown in Studio. The two humanoid designs are independent studies with no manufacturer affiliation. Finger and toe meshes are weighted to the existing hand and toe joints. For the brightest accents the file uses `KHR_materials_emissive_strength`. Viewers that ignore this extension still show the base emissive colour.
 
-The anatomical drawing model uses the same 21 joints as the other characters. Transitional vertebrae blend the two neighbouring control transforms. The close-up selector and joint overlay only affect the editor view. Export always includes the full skeleton and the current motion pack.
+The two anatomical models use the same 21 joints as the other characters. In comparison mode select the left or right model before export. Its shoulder spacing is reflected in both the bind pose and the animation. The original motion JSON remains unchanged. Transitional vertebrae blend the two neighbouring control transforms. The close-up selector and joint overlay only affect the editor view. Export always includes the full skeleton and the current motion pack.
 
 The headband tails and crown move with the head. The paper background, flutter, ink flecks and light trails stay in Studio. The GLB uses standard PBR shading. Enable bloom in your renderer for extra glow. Preserve vertex colours when importing Neon.
 

@@ -49,17 +49,22 @@ function sweep(put,name,rows,steps=12,sides=9){
   }))
 }
 
-function wing({put,ball,tube},s){
+function wing({put,ball,tube},s,female){
   // From the sacroiliac surface around the fossa to the anterior spines.
-  const crest=curve([[31,82,-84],[46,108,-78],[82,131,-62],[112,134,-45],
-    [138,120,-18],[147,98,8],[141,79,33],[132,74,39]])
+  // Vary the flare and height of the iliac blades independently of the
+  // acetabular centres, so a pose can keep both planted feet in place.
+  const crest=curve(female?
+    [[36,78,-81],[51,99,-79],[88,118,-59],[119,117,-36],
+     [148,103,-11],[154,86,11],[151,69,35],[140,65,41]]:
+    [[31,82,-84],[46,110,-78],[80,133,-62],[108,135,-45],
+     [130,121,-18],[139,99,8],[134,80,33],[125,75,39]])
   const base=curve([[47,45,-68],[60,51,-41],[67,44,-25],[67,26,-21],
     [72,15,-18],[85,18,-2],[91,29,22],[102,44,27]])
   function blade(t,h,depth=0){
     const top=crest.getPoint(t),foot=base.getPoint(t)
     const p=foot.lerp(top,h)
     const a=t*1.76-1.54,rad=sin(PI*h),fan=sin(t*PI)
-    const hollow=rad*(fan*12+3)
+    const hollow=rad*(fan*(female?8:12)+3)
     p.x+=cos(a)*(depth-hollow)+sin(t*PI*3)*rad*3
     p.z+=sin(a)*(depth-hollow)+rad*(4+fan*7)
     p.x*=s
@@ -74,15 +79,23 @@ function wing({put,ball,tube},s){
   tube('bone',sample(18,t=>blade(.15+t*.73,.20+t*.04,-10)),3.3,22,8)
   tube('bone',sample(15,t=>blade(.064+.85*t,.46+t*.21,6.6)),2.25,19,7)
   ball('bone',s*45,76,-67,19,32,20,[.29,0,-s*.24])
-  ball('ridge',s*129,73,35,8.4,7,8)
+  ball('ridge',...blade(1,.965),8.4,7,8)
   ball('bone',s*102,42,24,10,14,9)
   // The ischial and pubic rami surround an open obturator foramen.
   const ramus=(seq,n)=>sweep(put,'bone',seq.map(([x,...r])=>[x*s,...r]),n,14)
-  ramus([[80,30,-9,18],[70,9,-17,21],[62,-11,-16,19],[55,-38,-17,12],
-    [57,-60,-13,16],[51,-75,2,16],[31,-62,34,9],[12,-40,55,11],[8,-25,64,9]],35)
-  ramus([[77,11,8,17],[72,2,24,15],[54,-3,43,11],[32,-12,58,11],[13,-16,67,13],[5,-26,67,10]],21)
-  ball('bone',s*9,-27,65,8,20,10,[.1,0,-s*.07])
-  ball('ridge',s*53,-69,-4,15,14,15)
+  if(female){
+    ramus([[80,30,-9,17],[71,9,-17,20],[69,-11,-17,17],[67,-35,-16,12],
+      [68,-56,-9,15],[60,-67,9,15],[39,-53,38,9],[17,-34,59,10],[8,-23,65,9]],35)
+    ramus([[77,11,8,16],[70,3,27,14],[55,-3,48,10],[33,-10,64,10],[12,-13,70,12],[6,-23,69,9]],21)
+    ball('bone',s*9,-23,68,8,16,10,[.1,0,-s*.11])
+    ball('ridge',s*62,-61,1,15,14,15)
+  }else{
+    ramus([[80,30,-9,18],[70,9,-17,21],[62,-11,-16,19],[55,-38,-17,12],
+      [53,-60,-13,16],[46,-77,2,16],[29,-67,34,10],[12,-42,55,11],[8,-25,64,9]],35)
+    ramus([[77,11,8,17],[72,2,24,15],[54,-3,43,11],[32,-12,58,11],[13,-16,67,13],[5,-26,67,10]],21)
+    ball('bone',s*9,-27,65,8,20,10,[.1,0,-s*.07])
+    ball('ridge',s*49,-71,-4,15,14,15)
+  }
   ball('bone',s*70,20,0,23,23,24)
   // Cup facing the femoral head. Hollow centre is left open laterally.
   const axis=v(.88*s,-.34,.31).normalize(),u=v(0,1,0).cross(axis).normalize()
@@ -105,24 +118,28 @@ function wing({put,ball,tube},s){
   tube('ridge',rim,3.4,44,8)
 }
 
-export function pelvis(make){
+export function pelvis(make,female=false){
   return make(p=>{
     const {loft,ball,tube,put}=p
     // Curved, tapering sacrum and coccyx.
-    loft('bone',[[-34,9,7,-68],[-11,21,11,-79],[15,34,13,-83],
-      [43,41,16,-75],[64,49,19,-65],[85,47,22,-47],[94,28,19,-43]],.81,30)
+    const sacralY=y=>female?94+(y-94)*.89:y
+    const breadth=female?1.1:1
+    const sacrum=[[-34,9,7,-68],[-11,21,11,-79],[15,34,13,-83],
+      [43,41,16,-75],[64,49,19,-65],[85,47,22,-47],[94,28,19,-43]]
+    loft('bone',sacrum.map(([y,w,d,z])=>[sacralY(y),w*breadth,d,z]),.81,30)
     for(const s of [-1,1]){
-      wing(p,s)
+      wing(p,s,female)
       for(let i=0;i<4;i++){
-        const x=s*(24-i*4.2),y=59-i*20,z=[-48,-59,-69,-68][i]
+        const x=s*(24-i*4.2)*breadth,y=sacralY(59-i*20),z=[-48,-59,-69,-68][i]
         ball('recess',x,y,z,4.4-i*.32,4.8-i*.35,2)
         ball('joint',x,y,[-80,-91,-96,-91][i],3.8,4.1,2)
         tube('ridge',[[x,y+5,z],[0,y+2,z+3],[-x*.15,y+3,z+2]],1.63,10,6)
       }
     }
-    for(let j=0;j<5;j++)ball('ridge',0,72-j*20,[-78,-89,-98,-100,-91][j],6,8,7)
-    sweep(put,'joint',[[0,-29,-68,8],[0,-43,-59,7],[0,-58,-47,4.8],[0,-63,-43,2]],12)
-    ball('cartilage',0,-27,66,3.9,17,10)
+    for(let j=0;j<5;j++)ball('ridge',0,sacralY(72-j*20),[-78,-89,-98,-100,-91][j],6,8,7)
+    const coccyx=[[-29,-68,8],[-43,-59,7],[-58,-47,4.8],[-63,-43,2]]
+    sweep(put,'joint',coccyx.map(([y,z,r])=>[0,sacralY(y),z,r]),12)
+    ball('cartilage',0,female?-23:-27,female?69:66,3.9,female?14:17,10)
   })
 }
 

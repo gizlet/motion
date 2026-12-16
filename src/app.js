@@ -7,6 +7,7 @@ import {icons,icon} from './icons.js'
 import {encodeGlb} from './glb.js'
 import {finishes,defaultFinish} from './avatar.js'
 import {skins} from './skins.js'
+import {femaleModel,poseRig,retargetArms} from './proportions.js'
 icons()
 
 const $=id=>document.getElementById(id)
@@ -24,7 +25,7 @@ function tip(s){
  clearTimeout(msgId)
  msgId=setTimeout(()=>{$('message').className='';$('message').textContent=hint},4500)
 }
-let clips=validate(deep(pack)).clips,rigData=pack.rig,clip=clips[2]
+let clips=validate(deep(pack)).clips,sourceRig=pack.rig,rigData=sourceRig,clip=clips[2]
 let time=.065,playing=true,select=0,speed=1,ghost=false,lock=true,stage=null,drag=null,pose,edited=false
 let picked=false
 let history=[],fade=null,fadeAt=0,mode='work',motionId=0,category=0
@@ -339,6 +340,7 @@ $('canvas').onpointerdown=e=>{
  if(!stage)return
  const {offsetX:x,offsetY:y}=e
  if(e.button!==0||drag)return
+ if(stage.divided)chooseProfile(x<stage.w/2?'male':'female')
  const i=stage.pick(pose,x,y)
  const [u,w]=i>=0?stage.screen(pose[i]):[x,y]
  drag={x,y,axis:stage.axis,angle:stage.tilt,i,start:deep(pose),pointer:e.pointerId,dx:u-x,dy:w-y}
@@ -404,16 +406,17 @@ $('duration').onchange=e=>{
 }
 hit('save',()=>{
  if(edited)record()
- download('motions.json',validate({version:1,rig:rigData,clips}))
+ download('motions.json',validate({version:1,rig:sourceRig,clips}))
  tip('已导出 '+clips.length+' 段动作，raylib 示例可以直接加载。')
 })
 hit('mesh',()=>{
  if(edited)record()
- const face=styleKey==='robot'?(finishIndex===defaultFinish?'falcon':finishIndex):styleKey==='bones'?3:styleKey
+ const face=styleKey==='robot'?(finishIndex===defaultFinish?'falcon':finishIndex):styleKey==='bones'?3:modelKey(styleKey,profile)
  if(clips.reduce((n,c)=>n+c.duration*60+c.frames.length,0)>48000)return tip('动画时长过长，请先导出 JSON 并使用仓库中的 GLB 导出工具。')
  try{
-  const bytes=encodeGlb({version:1,rig:rigData,clips},face)
-  download('raymotion.glb',bytes)
+  const bytes=encodeGlb({version:1,rig:sourceRig,clips},face)
+  const file=styleKey==='anatomy'?'raymotion-'+profile+'.glb':'raymotion.glb'
+  download(file,bytes)
   tip('已导出带骨骼的 GLB，包含 '+clips.length+' 个动作。')
  }catch{tip('导出失败，请检查关键帧间距或先导出 JSON。')}
 })
@@ -425,7 +428,7 @@ $('file').onchange=async e=>{
   if(file.size>32*1024*1024)throw Error()
   const next=validate(JSON.parse(await file.text()))
   if(!confirm('载入文件会替换当前工作区的动作。已保存的磁盘文件不会改变。继续载入？'))return
-  edited=false;rigData=next.rig;clips=next.clips;pose=null;indexClips();$('search').value='';filter(0)
+  edited=false;sourceRig=next.rig;rigData=poseRig(sourceRig,modelKey(styleKey,profile));clips=next.clips;pose=null;indexClips();$('search').value='';filter(0)
   openClip(clips[0]);tab('work');tip('已载入 '+clips.length+' 段动作。')
  }catch{tip('加载失败。请选择有效的 Figure Motion 1 JSON 动作包。')}
 }
@@ -476,7 +479,8 @@ const portraits={
    <path fill="none" d="M21 28Q21 36 29 36Q38 37 40 28M30 36V44M23 38 11 41M37 38 49 41" stroke="#d8d4cd" stroke-width="3"/>
    <path stroke="#90897e" stroke-width="1" d="M26 29H35M28 28V31M31 28V31M33 28V31"/>`
 }
-let styleKey='ink',finishIndex=defaultFinish
+let styleKey='ink',finishIndex=defaultFinish,profile='male',compare=false
+const modelKey=(key,sex)=>key==='anatomy'&&sex==='female'?femaleModel:key
 const prefKey='raymotion.appearance.v1'
 let warningTimer
 function warnSkin(label){
@@ -486,16 +490,27 @@ function warnSkin(label){
  clearTimeout(warningTimer)
  warningTimer=setTimeout(()=>{notice.hidden=true},5200)
 }
-function chooseSkin(key,finish=finishIndex,remember=true){
+function chooseSkin(key,finish=finishIndex,remember=true,sex=profile,dual=compare){
  const info=skins.find(([k])=>k===key)
  if(!info)return
- try{stage?.setModel(key,finish)}catch{
+ const nextModel=modelKey(key,sex)
+ try{stage?.setModel(nextModel,finish,dual)}catch{
    warnSkin(info[1])
    return
  }
  $('skinWarning').hidden=true
- styleKey=key;finishIndex=finish
- $('suitName').textContent=key==='robot'?finishes[finish].name:info[2]
+ if(edited&&pose)pose=retargetArms(pose,modelKey(styleKey,profile),nextModel)
+ rigData=poseRig(sourceRig,nextModel)
+ styleKey=key;finishIndex=finish;profile=sex;compare=dual
+ const skeleton=key==='anatomy'
+ const sexLabel=sex==='female'?'女性':'男性'
+ $('scene').classList.toggle('duo',skeleton&&dual)
+ $('scene').dataset.profile=profile
+ $('modelLabels').hidden=!skeleton||!dual
+ for(const b of document.querySelectorAll('[data-sex]'))on(b,b.dataset.sex===profile)
+ on($('compare'),dual)
+ $('mesh').title=skeleton?'导出'+sexLabel+'骨骼及全部动作':'导出当前角色与全部动作'
+ $('suitName').textContent=skeleton?sexLabel+'骨骼':key==='robot'?finishes[finish].name:info[2]
  $('skinLabel').textContent=key==='robot'?finishes[finish].name:info[1]
  for(const group of [$('skins'),$('quickSkins')]){
    for(const b of group.children)on(b,b.dataset.skin===key)
@@ -504,18 +519,30 @@ function chooseSkin(key,finish=finishIndex,remember=true){
  $('anatomyTools').hidden=key!=='anatomy'
  Array.from($('finishes').querySelectorAll('button')).forEach((b,i)=>on(b,i===finish))
  if(remember){
-   try{localStorage.setItem(prefKey,JSON.stringify({key,finish}))}catch{}
+   try{localStorage.setItem(prefKey,JSON.stringify({key,finish,sex:profile}))}catch{}
    const url=new URL(location.href)
-   if(url.searchParams.has('skin')&&/^https?:$/.test(url.protocol)){
+   if((skeleton||url.searchParams.has('skin'))&&/^https?:$/.test(url.protocol)){
      url.searchParams.set('skin',key)
      if(key==='robot')url.searchParams.set('finish',finishes[finish].id)
      else url.searchParams.delete('finish')
-     if(key!=='anatomy')url.searchParams.delete('part')
+     if(skeleton){
+       url.searchParams.set('sex',profile)
+       if(dual)url.searchParams.set('compare','1')
+       else url.searchParams.delete('compare')
+       if(stage.region!=='all')url.searchParams.set('part',stage.region)
+     }else{
+       for(const k of ['part','sex','compare'])url.searchParams.delete(k)
+     }
      window.history.replaceState(window.history.state,'',url)
    }
  }
  if(pose)refresh()
 }
+function chooseProfile(sex){
+ if(sex!==profile)chooseSkin('anatomy',finishIndex,true,sex)
+}
+for(const b of document.querySelectorAll('[data-sex]'))b.onclick=()=>chooseProfile(b.dataset.sex)
+hit('compare',()=>chooseSkin('anatomy',finishIndex,true,profile,!compare))
 function toggleSkins(open){
  $('quickSkins').hidden=!open
  $('skinToggle').setAttribute('aria-expanded',String(open))
@@ -550,7 +577,8 @@ const knownSkin=key=>skins.some(([id])=>id===key)
 const preset=knownSkin(queryStyle)?queryStyle:knownSkin(preference?.key)?preference.key:'ink'
 const savedFinish=Number.isInteger(preference?.finish)&&finishes[preference.finish]?preference.finish:defaultFinish
 const startFinish=queryStyle==='robot'?(requestedFinish<0?defaultFinish:requestedFinish):savedFinish
-chooseSkin(preset,startFinish,false)
+const initialSex=(query.get('sex')||preference?.sex)==='female'?'female':'male'
+chooseSkin(preset,startFinish,false,initialSex,preset==='anatomy'&&query.get('compare')==='1')
 const zoom=fn=>{if(stage){stage.zoom=clamp(fn(stage.zoom),.45,2.75);refresh()}}
 hit('zin',()=>zoom(x=>x*1.13));hit('zout',()=>zoom(x=>x/1.13));hit('zoom',()=>zoom(()=>1))
 function focusStage(){
@@ -628,6 +656,9 @@ if(styleKey==='anatomy'&&stage&&query.get('part')){
    $('region').value=choice
    stage.region=choice
  }
+}
+if(stage?.divided&&!linkedPose&&opening){
+ stage.axis=0;stage.tilt=3
 }
 if(query.get('poses')==='1'||opening?.frames.length===1)filter(3)
 list(!!opening);indicators();refresh()

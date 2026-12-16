@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Runner } from '../src/avatar.js'
+import { poseRig, femaleModel } from '../src/proportions.js'
 import { sample } from '../src/motion.js'
 import { encodeGlb } from '../src/glb.js'
 
@@ -39,7 +40,7 @@ test('Studio keeps the numeric runner finishes and the skeleton fallback', () =>
   assert.equal(orange.baseColorFactor[0], 1)
 })
 
-const characters = ['unitree', 'optimus', 'anatomy']
+const characters = ['unitree', 'optimus', 'anatomy', femaleModel]
 for (const finish of [2, 'falcon', 'ink', 'chalk', 'neon', ...characters]) {
   test('GLB ' + finish + ' carries all clips and a weighted 21-joint rig', () => {
     const { doc, values } = unpack(finish)
@@ -162,7 +163,7 @@ async function compareWithStudio(finish) {
   for (const id of ['run', 'P003', 'fight/cross', 'fight/sweep', 'fight/burst', 'routine']) {
     const clip = pack.clips.find(c => c.id === id)
     const time = clip.frames[Math.floor(clip.frames.length * .35)].time
-    runner.update(sample(clip, time, pack.rig))
+    runner.update(sample(clip, time, poseRig(pack.rig, finish)))
     runner.root.updateMatrixWorld(true)
     const action = mixer.clipAction(animations.find(a => a.name === id))
     action.reset().play()

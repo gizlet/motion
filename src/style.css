@@ -408,3 +408,33 @@ svg:not([stroke-width]){stroke-width:1.7}
  #anatomyTools{margin-top:8px;gap:5px}
  #anatomyTools :is(select,button){font-size:11px;gap:5px}
 }
+/* The two profiles always share a playhead. The highlighted side is the
+   target for joint editing and single-character GLB export. */
+#anatomyTools .bodySwitch{display:flex;padding:2px;gap:2px;border-radius:7px;background:#101b27da;border:1px solid #5e768895}
+#anatomyTools .bodySwitch button{padding:0 7px;min-height:0;height:calc(var(--tool-height) - 6px);border:0;border-radius:5px;flex:1;background:none;backdrop-filter:none}
+#anatomyTools .bodySwitch button[aria-pressed=true]{background:#284746;color:#95ffe3}
+#anatomyTools .bodySwitch button:hover{background:#364e60}
+#anatomyTools>button{justify-content:flex-start}
+#anatomyTools select{width:100%}
+.screen{container-type:inline-size}
+#modelLabels{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-around;padding-bottom:var(--inset)}
+#modelLabels::before{content:'';position:absolute;width:1px;left:50%;top:0;bottom:0;background:linear-gradient(transparent,#b1cfe236 15% 85%,transparent)}
+#modelLabels button{pointer-events:auto;z-index:1;font-size:11px;letter-spacing:.1em;color:#cad7e1;background:#0e1723c7;border-color:#788ea45e;min-height:25px;padding:4px 11px;border-radius:14px}
+#modelLabels button[aria-pressed=true]{color:#99ffe6;border-color:#5addbd9e;background:#112f34e8}
+#modelLabels button:hover{background:#244653}
+.duo #anatomyTools{position:absolute;left:50%;transform:translateX(-50%);top:0;display:flex;gap:6px;align-items:center;margin-top:2px}
+.duo #anatomyTools .bodySwitch{display:none}
+.duo #anatomyTools select{width:76px}
+.duo .zooms{right:50%;top:50%;transform:translate(50%,-50%);padding:1px}
+.duo .zooms button.icon{width:28px;padding:4px}
+.duo #zoom{font-size:9px}
+@container (max-width:749px){
+  .duo #anatomyTools{top:100%;gap:4px;margin-top:7px}
+  .duo #anatomyTools select{width:72px}
+  .duo .upper .stamp{min-width:0}
+}
+@container (max-width:609px){
+  .duo #campos,.duo #skinLabel,.duo #skinToggle::after{display:none}
+  .duo #skinToggle{width:var(--tool-height);font-size:0;gap:0}
+  .duo #modelLabels button{font-size:11px;padding:3px 8px}
+}

@@ -37,7 +37,11 @@ All skins use the same Three.js camera and 3D pose. The stick figures and rig re
 
 ### Studying the skeleton
 
-Press **8** or open the [skeleton view](https://gizlet.github.io/raymotion/?skin=anatomy). The top-left selector frames the whole body, [skull](https://gizlet.github.io/raymotion/?skin=anatomy&part=skull), [rib cage](https://gizlet.github.io/raymotion/?skin=anatomy&part=chest), [pelvis](https://gizlet.github.io/raymotion/?skin=anatomy&part=pelvis), hand or foot. Orbit by dragging and use **控制点** to overlay the 21 animation controls. Press **5** for the simple colour-coded rig on its own.
+Press **8** or open the [male](https://gizlet.github.io/raymotion/?skin=anatomy&sex=male), [female](https://gizlet.github.io/raymotion/?skin=anatomy&sex=female) or [side-by-side](https://gizlet.github.io/raymotion/?skin=anatomy&compare=1) view. Select **男性** or **女性** to switch profiles and **并排** to compare. The left panel shows the male study and the right shows the female study. Click the model or its label to select which skeleton to edit and export. Both follow the same playhead, camera and joint directions.
+
+These are two illustrative adult builds at the same rig height. The rib cage, shoulder girdle, pelvis, skull and limb thickness vary independently. Shoulder joint spacing is 368 mm and 330 mm respectively on the default rig. Hip socket spacing, limb lengths and foot pins stay fixed. Motion JSON retains the original rig. GLB bakes the selected proportions.
+
+The top-left selector frames the whole body, [skull](https://gizlet.github.io/raymotion/?skin=anatomy&part=skull), [rib cage](https://gizlet.github.io/raymotion/?skin=anatomy&part=chest), [pelvis](https://gizlet.github.io/raymotion/?skin=anatomy&part=pelvis), hand or foot. Orbit by dragging and use **控制点** to overlay the 21 animation controls. Press **5** for the simple colour-coded rig on its own.
 
 The bones are modelled procedurally around a fixed drawing rig. The spine bends across a few control regions. Teeth, individual ribs, fingers and toes move with their parent segments. Overlap can occur in extreme poses. Use this model for drawing and motion studies. It is not a clinical or biomechanical model.
 

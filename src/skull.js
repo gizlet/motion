@@ -356,8 +356,73 @@ function landmarks({tube,ball}){
   seam([[0,5,82],[0,-6,84],[0,-16,87]],13,X,.27,.24)
 }
 
-export function skull(make){
-  return make(({put,ball,loft,tube,rod})=>{
+// A second drawing reference. These proportions describe one individual.
+// Keep the attachment patch around the occipital condyles in the same place.
+function step(t){
+  const u=clamp(t)
+  return u*u*(3-2*u)
+}
+function bell(t){
+  const q=max(0,1-t*t)
+  return q*q
+}
+function contour(out,x,y,z){
+  const a=abs(x)
+  const fit=step((x*x+(y+55)**2+(z+32)**2-30**2)/(63**2-30**2))
+  const scale=1-.045*fit
+  let dx=0,dy=0,dz=0
+  if(z>18&&y> -57){
+    const front=step((z-18)/43)
+    const brow=bell((y-13)/20)*bell(x/64)
+    const forehead=bell((y-56)/45)*bell(x/66)
+    dz+=front*(1.85*forehead-2.95*brow)
+    // Round the upper and lower orbital margins without moving the bridge.
+    const rim=front*bell((a-31)/28)*bell((y+7)/36)
+    dy+=.104*(y+7)*rim
+    dx-=.046*(a-31)*rim
+  }
+  // Bring the zygomatic arches inward, lift the cheek plane slightly.
+  const arch=bell((a-65)/26)*bell((y+18)/31)*bell((z-28)/57)
+  dx-=2.65*arch
+  dy+=1.45*arch
+  // Taper the rami and soften the chin below the dental arcades.
+  const angle=bell((y+81)/52)*max(0,1-((a-49)/20)**2-((z-5)/34)**2)**2
+  dx-=4.3*angle
+  dy+=4.6*angle
+  dz+=2.75*angle
+  const chin=step((-y-95)/16)*step((z-39)/27)
+  dx-=.124*a*chin
+  dy+=chin*(.63+1.74*step((a-5)/17))
+  dz-=1.68*chin
+  return out.set(scale*x+Math.sign(x)*dx,scale*y+dy,scale*z+dz)
+}
+
+// Warp the merged batches together, including teeth, seams and socket walls.
+// Applying the inverse transpose preserves the original shared normals at
+// material boundaries even though those vertices belong to separate meshes.
+function shapeVariant(group){
+  const point=new T.Vector3(),normal=new T.Vector3(),derivative=new T.Vector3()
+  const jacobian=new T.Matrix3()
+  // Use a 1 µm forward difference. The common h factor drops out when
+  // applyNormalMatrix normalizes the transformed direction.
+  const h=.001
+  for(const {geometry:g} of group.children){
+    const {position,normal:n}=g.attributes
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i)*1000,y=position.getY(i)*1000,z=position.getZ(i)*1000
+      contour(point,x,y,z)
+      position.setXYZ(i,point.x*.001,point.y*.001,point.z*.001)
+      contour(derivative,x+h,y,z).sub(point).toArray(jacobian.elements,0)
+      contour(derivative,x,y+h,z).sub(point).toArray(jacobian.elements,3)
+      contour(derivative,x,y,z+h).sub(point).toArray(jacobian.elements,6)
+      normal.fromBufferAttribute(n,i).applyNormalMatrix(jacobian.invert().transpose())
+      n.setXYZ(i,normal.x,normal.y,normal.z)
+    }
+  }
+}
+
+export function skull(make,female=false){
+  const group=make(({put,ball,loft,tube,rod})=>{
     const xs=range(-82,85.28,51)
     const ys=[...range(-59,-34,8),...range(-34,18,21),...range(18,115,21),115]
     const zs=[...range(-109,18,30),...range(18,98,28),98]
@@ -366,4 +431,6 @@ export function skull(make){
     detail({put,ball,loft,tube,rod})
     landmarks({ball,tube})
   })
+  if(female)shapeVariant(group)
+  return group
 }
