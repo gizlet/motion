@@ -1,0 +1,12 @@
+[package]
+name = "figure-lab"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+figure-motion-raylib = { path = "../raylib" }
+
+[profile.release]
+strip = true
+lto = "thin"

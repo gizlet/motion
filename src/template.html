@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101218">
+<meta name="description" content="RayMotion Studio · 可视化编辑 3D 姿势、关键帧和游戏动作，导出可供 Rust 与 raylib 使用的动作包。">
+<title>RayMotion Studio · 动作编辑器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161820'/%3E%3Cpath d='M3 24 12 6h11q10 0 3 11l-6 2 4 6h-7l-4-10h7l2-4h-7L9 24' fill='%2376f4cd'/%3E%3C/svg%3E">
+<style>__CSS__</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand"><svg viewBox="0 0 44 39" fill="currentColor"><path d="M1 34 16 5h18c9 0 11 8 6 15-2 3-6 5-10 5l5 9h-9l-8-16h12c4 0 6-6 2-6H21L10 34Z"/><path d="M14 34l5-10 4 10Z" opacity=".63"/></svg><h1>RayMotion <span>Studio</span></h1></div>
+  <nav><button id="work" aria-pressed="true"><i data-icon="cube"></i>动作编辑</button><button id="bank"><i data-icon="grid"></i>姿势图谱</button></nav>
+  <div class="actions">
+    <button id="guide" class="icon" title="操作指南" aria-label="操作指南"><i data-icon="help"></i></button>
+    <a class="icon" title="GitHub 仓库" aria-label="GitHub 仓库" href="https://github.com/gizlet/raymotion" target="_blank" rel="noreferrer"><i data-icon="github"></i></a>
+    <span class="divide"></span>
+    <button id="import" title="导入动作包"><i data-icon="upload"></i><span>导入</span></button>
+    <input hidden id="file" type="file" accept=".json,application/json">
+    <button class="primary" id="save" title="导出动作包"><i data-icon="download"></i><span>导出动作包</span></button>
+  </div>
+</header>
+<main id="studio">
+  <aside class="listbar">
+    <div class="heading"><h2>动作库 <span class="badge" id="total"></span></h2><button id="create" class="icon" title="新建动作" aria-label="新建动作"><i data-icon="plus"></i></button></div>
+    <div class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索动作或 ID" aria-label="搜索动作或 ID"><kbd>/</kbd></div>
+    <div class="chips" id="categories"><button aria-pressed="true">全部</button><button>基础</button><button>格斗</button><button>定姿</button></div>
+    <div id="items"></div>
+    <button id="duplicate"><i data-icon="copy"></i>复制当前动作</button>
+  </aside>
+  <div class="middle">
+    <section class="screen" id="scene">
+      <canvas id="canvas" aria-label="三维角色，拖动空白处旋转，拖动关节摆姿"></canvas>
+      <div class="upper">
+        <div class="stamp"><div class="animLabel"><h2 id="title"></h2><button class="icon" id="rename" title="编辑名称和动作 ID" aria-label="重命名"><i data-icon="edit"></i></button></div><small id="clipcode"></small></div>
+        <div class="camera" id="camera"><button>正面</button><button>斜侧</button><button>侧面</button><button class="icon" title="复位镜头" aria-label="复位镜头"><i data-icon="focus"></i></button></div>
+      </div>
+      <div class="zooms"><button class="icon" id="zin" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="zoom" title="缩放复位">100%</button><button id="zout" class="icon" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
+      <div class="lower">
+        <div class="key"><em></em>左侧<i></i>右侧</div>
+        <span id="campos"></span>
+        <button id="expand" class="icon" title="专注模式 F" aria-label="专注模式"><i data-icon="expand"></i></button>
+      </div>
+      <p id="nogl" hidden>无法启动 3D 渲染。可在支持 WebGL 2 的浏览器打开，或切换到姿势图谱。</p>
+    </section>
+    <section class="timeline">
+      <div class="playbar">
+        <output id="counter"></output>
+        <div class="cluster">
+          <button id="first" aria-label="回到开头" title="回到开头"><i data-icon="start"></i></button>
+          <button id="backKey" aria-label="上一关键帧" title="上一关键帧"><i data-icon="back"></i></button>
+          <button class="primary" id="play" aria-label="播放或暂停" title="播放 / 暂停"><i data-icon="pause"></i></button>
+          <button id="nextKey" aria-label="下一关键帧" title="下一关键帧"><i data-icon="next"></i></button>
+          <button id="step" aria-label="下一帧" title="下一帧"><i data-icon="step"></i></button>
+        </div>
+        <div class="speed"><button id="loop" aria-label="循环" title="循环" aria-pressed="true"><i data-icon="loop"></i></button><select id="rate" aria-label="速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></div>
+      </div>
+      <div id="rail"><div id="ruler"></div><div id="dots"></div><input type="range" id="track" aria-label="动作时间" min="0" max="100000" value="0"><span id="playhead"></span></div>
+      <div class="ticks"><small id="keys"></small><small>60 FPS</small></div>
+    </section>
+  </div>
+  <aside class="options">
+    <section class="inspector">
+      <div class="heading"><h2><i data-icon="helmet"></i>角色外观</h2><span class="meta" id="suitName">极地白</span></div>
+      <div id="skins" class="row">
+        <button title="极地白" aria-label="极地白" aria-pressed="true"><span></span></button>
+        <button title="曜石黑" aria-label="曜石黑"><span></span></button>
+        <button title="落日橙" aria-label="落日橙"><span></span></button>
+        <button title="显示纯骨架" aria-label="纯骨架"><i data-icon="skeleton"></i>骨架</button>
+      </div>
+    </section>
+    <section class="inspector">
+      <div class="heading"><h2><i data-icon="joint"></i>关节控制</h2><span class="meta">21 关节</span></div>
+      <select id="joint" aria-label="关节"></select>
+      <div id="coords"></div>
+      <div class="row"><button id="flip"><i data-icon="mirror"></i>镜像</button><button id="undo"><i data-icon="undo"></i>撤销</button></div>
+    </section>
+    <section class="inspector">
+      <div class="heading"><h2><i data-icon="settings"></i>预览设置</h2></div>
+      <div class="toggles"><button id="grid" aria-pressed="true">地面网格</button><button id="ghost" aria-pressed="false">动作残影</button><button id="lock" aria-pressed="true">脚踝锁定</button></div>
+    </section>
+    <section class="inspector frames">
+      <div class="heading"><h2><i data-icon="key"></i>关键帧</h2><button id="reset" title="还原整个动作"><i data-icon="restore"></i>还原</button></div>
+      <label class="form">动作时长 <span><input id="duration" aria-label="动作秒数" type="number" min=".1" max="600" step=".01">s</span></label>
+      <div class="row"><button id="record" class="primary" title="记录当前帧 K"><i data-icon="addKey"></i>记录当前帧</button><button id="remove" class="icon" aria-label="删除当前帧" title="删除当前帧"><i data-icon="delete"></i></button></div>
+    </section>
+  </aside>
+</main>
+<main id="atlas" hidden>
+  <aside class="listbar">
+    <div class="heading"><h2>姿势图谱</h2><small id="count"></small></div>
+    <select id="series" aria-label="姿势系列"></select>
+    <div class="search"><i data-icon="search"></i><input id="find" type="search" placeholder="输入编号或名称" aria-label="筛选"></div>
+    <div id="sheets"></div>
+    <button id="localAtlas"><i data-icon="upload"></i>载入本地图谱</button><input type="file" id="atlasInput" hidden accept=".json,.html">
+  </aside>
+  <div class="middle">
+    <section class="photo"><canvas id="source" width="900" height="1200" aria-label="二维参考与关节叠图"></canvas></section>
+    <div id="views" class="camera"></div>
+  </div>
+  <aside class="options">
+    <section class="inspector">
+      <small id="code"></small><h2 id="shot"></h2><p class="tip" id="status"></p>
+      <label class="form">人物<select id="person"></select></label>
+      <label class="form">关节<select id="point"></select></label>
+      <label class="opacity">参考图强度 <input type="range" min="0" max="100" value="48" id="opacity"></label>
+      <div class="row"><button id="bones" aria-pressed="true">骨架</button><button id="both" aria-pressed="true">同框</button></div>
+      <button id="restorePoints">还原当前标注</button>
+    </section>
+    <section class="inspector">
+      <button id="use" class="primary">用这个姿势新建动作</button><button id="stamp">放到当前时间点</button><button id="json2d">导出二维关节</button>
+    </section>
+    <section class="inspector">
+      <button id="loadImages">匹配本地线稿</button><input hidden type="file" id="imageInput" accept=".png,.webp" multiple>
+      <p class="tip">选取与图谱同名的 PNG 或 WebP。文件仅在当前浏览器内读取。</p>
+    </section>
+  </aside>
+</main>
+<footer>
+  <span id="message" role="status"></span><span class="local"><em></em>本地编辑</span>
+</footer>
+</div>
+<dialog id="help">
+  <div class="heading"><h2>使用说明</h2><button id="close">关闭</button></div>
+  <h3>调整姿势</h3>
+  <p>拖动画面旋转镜头，滚轮缩放。点击或拖动关节，或在右侧选择关节调整坐标。手腕和脚踝会带动肘、膝弯曲，拖动骨盆可移动全身。脚踝锁定只作用于有足部目标的帧。</p>
+  <h3>制作动作</h3>
+  <p>点动作库旁的加号创建动作，在新时间点摆好姿势，按 K 记录。点击时间轴菱形可定位关键帧。修改会在切换时间、动作或导出时写入。按 Ctrl / ⌘ + Z 撤销，按 F 切换专注模式。刷新前请导出动作包。</p>
+  <h3>姿势图谱</h3>
+  <p>内置图谱由示例动作生成，支持五个机位。可载入本地二维关节 JSON 或旧版离线 HTML。图谱标注如有修改，请单独导出。遮挡和深度需要在三维视角里复核。</p>
+  <h3>使用动作包</h3>
+  <p>导入会替换动作库。导出 JSON 可用于 Rust SDK 和 GLB 导出工具。示例格斗动作的 ID 包含 fight/，通过 SDK 注册自定义包后请在前面加上自己的包名。</p>
+  <p><a href="https://github.com/gizlet/raymotion#readme" target="_blank" rel="noreferrer">查看 SDK 文档 ↗</a></p>
+</dialog>
+<dialog id="naming">
+  <form id="nameForm">
+    <div class="heading"><h2>编辑动作信息</h2></div>
+    <label>动作名称<input required id="displayName" maxlength="36"></label>
+    <label>动作 ID<input required id="clipId" maxlength="72" pattern="[a-zA-Z0-9_./\-]+"></label>
+    <p class="tip" id="nameError">ID 区分大小写，可用英文、数字、斜线、点、横线和下划线。</p>
+    <div class="row"><button type="button" id="cancelName">取消</button><button type="submit" class="primary">保存</button></div>
+  </form>
+</dialog>
+<script type="application/json" id="data">__DATA__</script>
+<script>/* __LICENSE__ */
+__JS__
+</script>
+</body></html>

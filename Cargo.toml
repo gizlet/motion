@@ -1,0 +1,21 @@
+[package]
+name = "raymotion"
+version = "0.1.0"
+edition = "2021"
+description = "Named animation packs, transitions and raylib rendering for stick-figure games"
+publish = false
+
+[lib]
+path = "sdk/lib.rs"
+
+[features]
+default = ["builtin"]
+builtin = []
+gizlet-os = ["figure-motion-raylib/gizlet-os"]
+
+[dependencies]
+figure-motion-raylib = { path = "raylib" }
+
+[[example]]
+name = "controls"
+required-features = ["builtin"]

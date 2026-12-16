@@ -1,0 +1,13 @@
+[package]
+name = "figure-motion-raylib"
+version = "0.1.0"
+edition = "2021"
+description = "Low-poly 2D and 3D raylib rendering for Figure Motion"
+publish = false
+
+[features]
+gizlet-os = ["raylib-sys/nobuild"]
+
+[dependencies]
+figure-motion = { path = "../rust" }
+raylib-sys = "6.0"

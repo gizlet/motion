@@ -1,0 +1,20 @@
+{
+  "name": "raymotion-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "RayMotion Studio · an offline-capable 3D keyframe editor for games",
+  "exports": {
+    ".": "./src/motion.js",
+    "./catalog": "./src/catalog.js"
+  },
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node --test tests/*.test.js",
+    "glb": "node tools/export-glb.js"
+  },
+  "devDependencies": {
+    "three": "0.180.0",
+    "esbuild": "0.25.10"
+  }
+}
